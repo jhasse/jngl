@@ -283,7 +283,7 @@ public:
 					preciseWidth / 2, -preciseHeight / 2,
 					1, 0 // texture coordinates
 				};
-				glGenVertexArrays(1, &vao);
+				vao = opengl::genVertexArray();
 				opengl::bindVertexArray(vao);
 
 				glGenBuffers(1, &vertexBuffer);

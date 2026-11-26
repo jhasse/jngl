@@ -833,9 +833,9 @@ float Window::getResizedWindowScalingY() const {
 
 void Window::initGlObjects() {
 	glGenBuffers(1, &opengl::vboStream);
-	glGenVertexArrays(1, &opengl::vaoStream);
+	opengl::vaoStream = opengl::genVertexArray();
 
-	glGenVertexArrays(1, &vaoSquare);
+	vaoSquare = opengl::genVertexArray();
 	opengl::bindVertexArray(vaoSquare);
 	GLuint vbo;
 	glGenBuffers(1, &vbo);

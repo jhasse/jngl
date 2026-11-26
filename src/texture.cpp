@@ -79,7 +79,7 @@ Texture::Texture(const float preciseWidth, const float preciseHeight, const int 
 	gpuTexture =
 	    gpuRenderer().createTexture(width, height, format, type, data, rowPointers, mipmap);
 #else
-	glGenVertexArrays(1, &vao);
+	vao = opengl::genVertexArray();
 	opengl::bindVertexArray(vao);
 
 	glGenBuffers(1, &vertexBuffer_);

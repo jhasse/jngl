@@ -42,6 +42,12 @@ void scale(float x, float y);
 /// Generates a textures, binds it to GL_TEXTURE_2D and sets some common parameters
 GLuint genAndBindTexture();
 
+/// Calls glGenVertexArrays and returns the new VAO
+///
+/// Must be used instead of glGenVertexArrays directly: On Android devices that only support OpenGL
+/// ES 2.0 VAOs aren't part of the core API, so GL_OES_vertex_array_object is used instead.
+GLuint genVertexArray();
+
 /// Calls glBindVertexArray(vao) (on Android: only if vao is not already bound)
 void bindVertexArray(GLuint vao);
 

@@ -268,12 +268,19 @@ WindowImpl::DisplayWrapper::DisplayWrapper() {
 	}
 	// Here, the application chooses the configuration it desires. In this sample, we have a very
 	// simplified selection process, where we pick the first EGLConfig that matches our criteria
-	if (eglChooseConfig(display, attribs, &config, 1, &numConfigs) == EGL_FALSE) {
+	// eglChooseConfig returns EGL_TRUE even if no config matches (which is what happens on devices
+	// that only support OpenGL ES 2.0), so we also need to check numConfigs.
+	if (eglChooseConfig(display, attribs, &config, 1, &numConfigs) == EGL_FALSE ||
+	    numConfigs == 0) {
 		assert(attribs[3] == EGL_OPENGL_ES3_BIT);
 		attribs[3] = EGL_OPENGL_ES2_BIT;
 		if (eglChooseConfig(display, attribs, &config, 1, &numConfigs) == EGL_FALSE) {
 			handleEglError();
 		}
+		if (numConfigs == 0) {
+			throw std::runtime_error("No suitable EGL config found.");
+		}
+		internal::debug("OpenGL ES 3.0 not supported, falling back to OpenGL ES 2.0.");
 	}
 
 	// EGL_NATIVE_VISUAL_ID is an attribute of the EGLConfig that is guaranteed to be accepted by

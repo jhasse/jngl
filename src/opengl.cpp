@@ -7,6 +7,12 @@
 
 #ifdef ANDROID
 #include "jngl/Singleton.hpp"
+#include "log.hpp"
+
+#define GL_GLEXT_PROTOTYPES // for gl...VertexArray...OES
+#include <GLES2/gl2ext.h>
+#include <cstring>
+#include <optional>
 #endif
 
 #include <boost/qvm_lite.hpp>
@@ -40,32 +46,73 @@ GLuint genAndBindTexture() {
 
 #ifdef ANDROID
 struct VaoCache : jngl::Singleton<VaoCache> {
-	GLuint currentlyBoundVao;
+	VaoCache() {
+		EGLint version = 3;
+		eglQueryContext(eglGetCurrentDisplay(), eglGetCurrentContext(), EGL_CONTEXT_CLIENT_VERSION,
+		                &version);
+		useOesExtension = version < 3;
+		if (useOesExtension) {
+			const auto extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+			if (!extensions || !std::strstr(extensions, "GL_OES_vertex_array_object")) {
+				jngl::internal::warn("GL_OES_vertex_array_object is missing, rendering will be "
+				                     "broken.");
+			}
+		}
+	}
+
+	std::optional<GLuint> currentlyBoundVao;
+
+	/// OpenGL ES 2.0 doesn't have VAOs, so we need to use the functions of
+	/// GL_OES_vertex_array_object instead of the ones from OpenGL ES 3.0 which would do nothing.
+	bool useOesExtension;
 };
 #endif
 
+GLuint genVertexArray() {
+	GLuint vao = 0;
+#ifdef ANDROID
+	if (VaoCache::handle().useOesExtension) {
+		glGenVertexArraysOES(1, &vao);
+		return vao;
+	}
+#endif
+	glGenVertexArrays(1, &vao);
+	return vao;
+}
+
 void bindVertexArray(GLuint vao) {
 #ifdef ANDROID
-	if (auto cache = VaoCache::handleIfAlive()) {
-		if (vao == cache->currentlyBoundVao) {
-            // avoid constant "[GLClientState.cpp(298)] set vao to self, no-op (4)" errors in Logcat
-			return;
-		}
+	auto& cache = VaoCache::handle();
+	if (vao == cache.currentlyBoundVao) {
+		// avoid constant "[GLClientState.cpp(298)] set vao to self, no-op (4)" errors in Logcat
+		return;
 	}
-	VaoCache::handle().currentlyBoundVao = vao;
+	cache.currentlyBoundVao = vao;
+	if (cache.useOesExtension) {
+		glBindVertexArrayOES(vao);
+		return;
+	}
 #endif
 	glBindVertexArray(vao);
 }
 
 void deleteVertexArray(GLuint vao) {
-	glDeleteVertexArrays(1, &vao);
 #ifdef ANDROID
-	if (auto cache = VaoCache::handleIfAlive(); cache && cache->currentlyBoundVao == vao) {
+	// Don't create the cache here, we might get called while everything is being destroyed.
+	auto* const cache = VaoCache::handleIfAlive();
+	if (cache && cache->useOesExtension) {
+		glDeleteVertexArraysOES(1, &vao);
+	} else {
+		glDeleteVertexArrays(1, &vao);
+	}
+	if (cache && cache->currentlyBoundVao == vao) {
 		// Deleting the bound VAO reverts the GL binding to 0 (see glDeleteVertexArrays). The id is
 		// now free to be recycled by glGenVertexArrays, so we must clear the cache; otherwise the
 		// next bindVertexArray of the recycled id would wrongly be skipped as a no-op.
 		cache->currentlyBoundVao = 0;
 	}
+#else
+	glDeleteVertexArrays(1, &vao);
 #endif
 }
 
