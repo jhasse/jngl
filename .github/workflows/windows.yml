@@ -13,6 +13,10 @@ jobs:
         path: .cache/cpm
         key: cpm-${{ github.workflow }}
         restore-keys: cpm-${{ github.workflow }}-
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
     - name: Configure
       run: cmake -Bbuild -G"Ninja Multi-Config" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_POLICY_VERSION_MINIMUM=3.5
       shell: bash
@@ -52,6 +56,10 @@ jobs:
         path: .cache/cpm
         key: cpm-${{ github.workflow }}
         restore-keys: cpm-${{ github.workflow }}-
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
     - uses: ilammy/msvc-dev-cmd@v1
     - name: Configure
       run: cmake -Bbuild -G"Ninja Multi-Config" -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -128,6 +136,10 @@ jobs:
       with:
         path: .cache/cpm
         key: cpm
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
     - name: Install the Vulkan SDK
       # for its shader compilers, which jngl-shaderc uses at build time
       uses: jakoch/install-vulkan-sdk-action@v1
