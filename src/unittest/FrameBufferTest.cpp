@@ -594,3 +594,38 @@ TEST_CASE("FrameBuffer adds up alpha unless a BlendMode is set") {
 	// Composited, they cover three quarters of it, which lets the window shine through
 	REQUIRE(std::abs(brightness(jngl::BlendMode::Composite) - 112) <= 3);
 }
+
+TEST_CASE("drawOnlyIntoAlphaChannel still blends") {
+	Fixture f(1.f);
+	// A light map like a game would draw it: an opaque black FrameBuffer whose alpha is first set
+	// to 0 everywhere (dark) and then raised by each light drawn into the alpha channel. Where two
+	// lights overlap their alpha has to add up, like everything else's that's drawn into a
+	// FrameBuffer. The second one mustn't replace what the first one has drawn.
+	jngl::FrameBuffer fb(320_px, 70_px);
+	{
+		auto context = fb.use();
+		context.clear(0x000000_rgb);
+		const auto alphaOnly = jngl::drawOnlyIntoAlphaChannel();
+		{
+			const auto replace = jngl::disableBlending();
+			jngl::drawRect(jngl::modelview().translate({ -160, -35 }), { 320, 70 },
+			               0xffffff00_rgba);
+		}
+		// All of them white, which mustn't show, as only alpha is written
+		jngl::drawRect(jngl::modelview().translate({ -60, -20 }), { 80, 40 },
+		               jngl::Rgba(1, 1, 1, 0.5f));
+		jngl::drawRect(jngl::modelview().translate({ -20, -20 }), { 80, 40 },
+		               jngl::Rgba(1, 1, 1, 0.25f));
+	}
+	fb.draw(-160, -35);
+	// On the white window the FrameBuffer's black shows as much as it's opaque. This is how bright
+	// the middle row is there, from 0 to 255:
+	const auto pixels = jngl::readPixels();
+	const auto brightness = [&pixels](const int x) {
+		return std::lround(pixels.at(static_cast<size_t>(35 * 320 + x) * 3) * 255);
+	};
+	CHECK(std::abs(brightness(40) - 255) <= 3); // no light: still transparent
+	CHECK(std::abs(brightness(120) - 128) <= 3); // only the first one: half opaque
+	CHECK(std::abs(brightness(160) - 64) <= 3); // both: three quarters
+	CHECK(std::abs(brightness(200) - 191) <= 3); // only the second one: a quarter
+}
