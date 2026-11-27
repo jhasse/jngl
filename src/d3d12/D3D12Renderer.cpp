@@ -65,14 +65,36 @@ enum class BlendVariant : uint8_t {
 	Composite, ///< alpha composited, too; the default on the window, see BlendMode::Composite
 	Premultiplied, ///< see BlendMode::Premultiplied
 	Replace, ///< see jngl::disableBlending()
-	ReplaceAlphaOnly, ///< see jngl::drawOnlyIntoAlphaChannel()
 	AddAlpha, ///< alpha added up; the default while a FrameBuffer's in use, like on OpenGL
 	Additive, ///< see BlendMode::Additive
 	PremultipliedAdditive, ///< see BlendMode::PremultipliedAdditive
 	Multiply, ///< see BlendMode::Multiply
 	Screen, ///< see BlendMode::Screen
+	// Each of the above again in the same order, but writing only alpha, see
+	// jngl::drawOnlyIntoAlphaChannel() and alphaOnly(). Like OpenGL's glColorMask, that doesn't
+	// change whether and how it's blended.
+	CompositeAlphaOnly,
+	PremultipliedAlphaOnly,
+	ReplaceAlphaOnly,
+	AddAlphaAlphaOnly,
+	AdditiveAlphaOnly,
+	PremultipliedAdditiveAlphaOnly,
+	MultiplyAlphaOnly,
+	ScreenAlphaOnly,
 };
-constexpr size_t blendVariantCount = 9;
+constexpr size_t blendVariantCount = 16;
+
+/// The BlendVariant that blends like \a variant, but writes only alpha
+constexpr BlendVariant alphaOnly(const BlendVariant variant) {
+	return static_cast<BlendVariant>(static_cast<size_t>(variant) + blendVariantCount / 2);
+}
+static_assert(alphaOnly(BlendVariant::Composite) == BlendVariant::CompositeAlphaOnly);
+static_assert(alphaOnly(BlendVariant::Screen) == BlendVariant::ScreenAlphaOnly);
+
+/// Whether \a variant writes only alpha, see alphaOnly()
+constexpr bool isAlphaOnly(const BlendVariant variant) {
+	return static_cast<size_t>(variant) >= blendVariantCount / 2;
+}
 
 /// Index into the pipeline state arrays, see D3D12ShaderProgram::pipelines. Triangle fans are
 /// drawn as triangle lists, and strips can use the same pipeline states as lists.
@@ -153,41 +175,48 @@ D3D12_BLEND_DESC blendDesc(const BlendVariant variant) {
 	state.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 	switch (variant) {
 	case BlendVariant::Composite:
+	case BlendVariant::CompositeAlphaOnly:
 		break;
 	case BlendVariant::Premultiplied:
+	case BlendVariant::PremultipliedAlphaOnly:
 		state.SrcBlend = D3D12_BLEND_ONE;
 		break;
 	case BlendVariant::Replace:
-		state.BlendEnable = FALSE;
-		break;
 	case BlendVariant::ReplaceAlphaOnly:
 		state.BlendEnable = FALSE;
-		state.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALPHA;
 		break;
 	case BlendVariant::AddAlpha:
+	case BlendVariant::AddAlphaAlphaOnly:
 		// So that what's drawn into a FrameBuffer is as opaque as the most opaque of it when it's
 		// drawn again, see applyBlendMode()
 		state.DestBlendAlpha = D3D12_BLEND_ONE;
 		break;
 	// The following ones blend alpha like the colors, as glBlendFunc does
 	case BlendVariant::Additive:
+	case BlendVariant::AdditiveAlphaOnly:
 		state.DestBlend = D3D12_BLEND_ONE;
 		state.SrcBlendAlpha = D3D12_BLEND_SRC_ALPHA;
 		state.DestBlendAlpha = D3D12_BLEND_ONE;
 		break;
 	case BlendVariant::PremultipliedAdditive:
+	case BlendVariant::PremultipliedAdditiveAlphaOnly:
 		state.SrcBlend = D3D12_BLEND_ONE;
 		state.DestBlend = D3D12_BLEND_ONE;
 		state.DestBlendAlpha = D3D12_BLEND_ONE;
 		break;
 	case BlendVariant::Multiply:
+	case BlendVariant::MultiplyAlphaOnly:
 		state.SrcBlend = D3D12_BLEND_DEST_COLOR;
 		state.SrcBlendAlpha = D3D12_BLEND_DEST_ALPHA;
 		break;
 	case BlendVariant::Screen:
+	case BlendVariant::ScreenAlphaOnly:
 		state.SrcBlend = D3D12_BLEND_ONE;
 		state.DestBlend = D3D12_BLEND_INV_SRC_COLOR;
 		break;
+	}
+	if (isAlphaOnly(variant)) {
+		state.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALPHA;
 	}
 	return desc;
 }
@@ -1033,29 +1062,34 @@ ID3D12PipelineState* D3D12Renderer::Impl::programPipeline(const D3D12ShaderProgr
 }
 
 BlendVariant D3D12Renderer::Impl::blendVariant() const {
-	if (alphaOnlyWrite) {
-		return BlendVariant::ReplaceAlphaOnly;
+	auto variant = BlendVariant::Replace;
+	if (blendingEnabled) {
+		switch (spriteBlend) {
+		case SpriteBlend::Composite:
+			variant = BlendVariant::Composite;
+			break;
+		case SpriteBlend::Premultiplied:
+			variant = BlendVariant::Premultiplied;
+			break;
+		case SpriteBlend::AddAlpha:
+			variant = BlendVariant::AddAlpha;
+			break;
+		case SpriteBlend::Additive:
+			variant = BlendVariant::Additive;
+			break;
+		case SpriteBlend::PremultipliedAdditive:
+			variant = BlendVariant::PremultipliedAdditive;
+			break;
+		case SpriteBlend::Multiply:
+			variant = BlendVariant::Multiply;
+			break;
+		case SpriteBlend::Screen:
+			variant = BlendVariant::Screen;
+			break;
+		}
 	}
-	if (!blendingEnabled) {
-		return BlendVariant::Replace;
-	}
-	switch (spriteBlend) {
-	case SpriteBlend::Composite:
-		return BlendVariant::Composite;
-	case SpriteBlend::Premultiplied:
-		return BlendVariant::Premultiplied;
-	case SpriteBlend::AddAlpha:
-		return BlendVariant::AddAlpha;
-	case SpriteBlend::Additive:
-		return BlendVariant::Additive;
-	case SpriteBlend::PremultipliedAdditive:
-		return BlendVariant::PremultipliedAdditive;
-	case SpriteBlend::Multiply:
-		return BlendVariant::Multiply;
-	case SpriteBlend::Screen:
-		return BlendVariant::Screen;
-	}
-	return BlendVariant::Composite;
+	// Only masks the colours, like glColorMask on OpenGL: whether and how it's blended stays
+	return alphaOnlyWrite ? alphaOnly(variant) : variant;
 }
 
 UploadBuffer D3D12Renderer::Impl::createUploadBuffer(const uint64_t capacity) const {

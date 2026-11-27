@@ -88,7 +88,7 @@ struct D3D12Framebuffer {
 struct D3D12ShaderProgram {
 	/// For each render target format and sample count, blend variant and primitive topology type
 	/// (triangles or lines). Each is only built once it's used.
-	static constexpr size_t pipelineCount = 4 * 9 * 2;
+	static constexpr size_t pipelineCount = 4 * 16 * 2;
 	/// Each holds a reference, which destroyShaderProgram() releases
 	mutable std::array<ID3D12PipelineState*, pipelineCount> pipelines{};
 	std::vector<uint8_t> vertexShader; ///< DXBC

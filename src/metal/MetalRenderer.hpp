@@ -78,7 +78,7 @@ struct MetalFramebuffer {
 struct MetalShaderProgram {
 	/// For each render target format and sample count, and blend variant. Each is only built once
 	/// it's used.
-	static constexpr size_t pipelineCount = 4 * 9;
+	static constexpr size_t pipelineCount = 4 * 16;
 	/// id<MTLRenderPipelineState>, which destroyShaderProgram() releases
 	mutable std::array<void*, pipelineCount> pipelines{};
 	void* vertexFunction = nullptr; ///< id<MTLFunction>

@@ -94,14 +94,36 @@ enum class BlendVariant : uint8_t {
 	Composite, ///< alpha composited, too; the default on the window, see BlendMode::Composite
 	Premultiplied, ///< see BlendMode::Premultiplied
 	Replace, ///< see jngl::disableBlending()
-	ReplaceAlphaOnly, ///< see jngl::drawOnlyIntoAlphaChannel()
 	AddAlpha, ///< alpha added up; the default while a FrameBuffer's in use, like on OpenGL
 	Additive, ///< see BlendMode::Additive
 	PremultipliedAdditive, ///< see BlendMode::PremultipliedAdditive
 	Multiply, ///< see BlendMode::Multiply
 	Screen, ///< see BlendMode::Screen
+	// Each of the above again in the same order, but writing only alpha, see
+	// jngl::drawOnlyIntoAlphaChannel() and alphaOnly(). Like OpenGL's glColorMask, that doesn't
+	// change whether and how it's blended.
+	CompositeAlphaOnly,
+	PremultipliedAlphaOnly,
+	ReplaceAlphaOnly,
+	AddAlphaAlphaOnly,
+	AdditiveAlphaOnly,
+	PremultipliedAdditiveAlphaOnly,
+	MultiplyAlphaOnly,
+	ScreenAlphaOnly,
 };
-constexpr size_t blendVariantCount = 9;
+constexpr size_t blendVariantCount = 16;
+
+/// The BlendVariant that blends like \a variant, but writes only alpha
+constexpr BlendVariant alphaOnly(const BlendVariant variant) {
+	return static_cast<BlendVariant>(static_cast<size_t>(variant) + blendVariantCount / 2);
+}
+static_assert(alphaOnly(BlendVariant::Composite) == BlendVariant::CompositeAlphaOnly);
+static_assert(alphaOnly(BlendVariant::Screen) == BlendVariant::ScreenAlphaOnly);
+
+/// Whether \a variant writes only alpha, see alphaOnly()
+constexpr bool isAlphaOnly(const BlendVariant variant) {
+	return static_cast<size_t>(variant) >= blendVariantCount / 2;
+}
 
 /// Host-visible, persistently mapped vertex buffer that's appended to during a frame
 struct DynamicVertexBuffer {

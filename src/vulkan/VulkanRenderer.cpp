@@ -1623,41 +1623,48 @@ VkPipelineColorBlendAttachmentState blendAttachmentState(const BlendVariant vari
 	                       VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 	switch (variant) {
 	case BlendVariant::Composite:
+	case BlendVariant::CompositeAlphaOnly:
 		break;
 	case BlendVariant::Premultiplied:
+	case BlendVariant::PremultipliedAlphaOnly:
 		state.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		break;
 	case BlendVariant::Replace:
-		state.blendEnable = VK_FALSE;
-		break;
 	case BlendVariant::ReplaceAlphaOnly:
 		state.blendEnable = VK_FALSE;
-		state.colorWriteMask = VK_COLOR_COMPONENT_A_BIT;
 		break;
 	case BlendVariant::AddAlpha:
+	case BlendVariant::AddAlphaAlphaOnly:
 		// So that what's drawn into a FrameBuffer is as opaque as the most opaque of it when it's
 		// drawn again, see applyBlendMode()
 		state.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
 		break;
 	// The following ones blend alpha like the colors, as glBlendFunc does
 	case BlendVariant::Additive:
+	case BlendVariant::AdditiveAlphaOnly:
 		state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		state.srcAlphaBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
 		state.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
 		break;
 	case BlendVariant::PremultipliedAdditive:
+	case BlendVariant::PremultipliedAdditiveAlphaOnly:
 		state.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		state.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
 		break;
 	case BlendVariant::Multiply:
+	case BlendVariant::MultiplyAlphaOnly:
 		state.srcColorBlendFactor = VK_BLEND_FACTOR_DST_COLOR;
 		state.srcAlphaBlendFactor = VK_BLEND_FACTOR_DST_ALPHA;
 		break;
 	case BlendVariant::Screen:
+	case BlendVariant::ScreenAlphaOnly:
 		state.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
 		break;
+	}
+	if (isAlphaOnly(variant)) {
+		state.colorWriteMask = VK_COLOR_COMPONENT_A_BIT;
 	}
 	return state;
 }
@@ -2355,29 +2362,34 @@ void VulkanRenderer::buildTexturedPipelines(
 }
 
 BlendVariant VulkanRenderer::blendVariant() const {
-	if (alphaOnlyWrite) {
-		return BlendVariant::ReplaceAlphaOnly;
+	auto variant = BlendVariant::Replace;
+	if (blendingEnabled) {
+		switch (spriteBlend) {
+		case SpriteBlend::Composite:
+			variant = BlendVariant::Composite;
+			break;
+		case SpriteBlend::Premultiplied:
+			variant = BlendVariant::Premultiplied;
+			break;
+		case SpriteBlend::AddAlpha:
+			variant = BlendVariant::AddAlpha;
+			break;
+		case SpriteBlend::Additive:
+			variant = BlendVariant::Additive;
+			break;
+		case SpriteBlend::PremultipliedAdditive:
+			variant = BlendVariant::PremultipliedAdditive;
+			break;
+		case SpriteBlend::Multiply:
+			variant = BlendVariant::Multiply;
+			break;
+		case SpriteBlend::Screen:
+			variant = BlendVariant::Screen;
+			break;
+		}
 	}
-	if (!blendingEnabled) {
-		return BlendVariant::Replace;
-	}
-	switch (spriteBlend) {
-	case SpriteBlend::Composite:
-		return BlendVariant::Composite;
-	case SpriteBlend::Premultiplied:
-		return BlendVariant::Premultiplied;
-	case SpriteBlend::AddAlpha:
-		return BlendVariant::AddAlpha;
-	case SpriteBlend::Additive:
-		return BlendVariant::Additive;
-	case SpriteBlend::PremultipliedAdditive:
-		return BlendVariant::PremultipliedAdditive;
-	case SpriteBlend::Multiply:
-		return BlendVariant::Multiply;
-	case SpriteBlend::Screen:
-		return BlendVariant::Screen;
-	}
-	return BlendVariant::Composite;
+	// Only masks the colours, like glColorMask on OpenGL: whether and how it's blended stays
+	return alphaOnlyWrite ? alphaOnly(variant) : variant;
 }
 
 size_t VulkanRenderer::pipelineIndex(const BlendVariant variant, const PrimitiveType type) {

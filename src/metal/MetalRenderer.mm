@@ -63,14 +63,36 @@ enum class BlendVariant : uint8_t {
 	Composite, ///< alpha composited, too; the default on the window, see BlendMode::Composite
 	Premultiplied, ///< see BlendMode::Premultiplied
 	Replace, ///< see jngl::disableBlending()
-	ReplaceAlphaOnly, ///< see jngl::drawOnlyIntoAlphaChannel()
 	AddAlpha, ///< alpha added up; the default while a FrameBuffer's in use, like on OpenGL
 	Additive, ///< see BlendMode::Additive
 	PremultipliedAdditive, ///< see BlendMode::PremultipliedAdditive
 	Multiply, ///< see BlendMode::Multiply
 	Screen, ///< see BlendMode::Screen
+	// Each of the above again in the same order, but writing only alpha, see
+	// jngl::drawOnlyIntoAlphaChannel() and alphaOnly(). Like OpenGL's glColorMask, that doesn't
+	// change whether and how it's blended.
+	CompositeAlphaOnly,
+	PremultipliedAlphaOnly,
+	ReplaceAlphaOnly,
+	AddAlphaAlphaOnly,
+	AdditiveAlphaOnly,
+	PremultipliedAdditiveAlphaOnly,
+	MultiplyAlphaOnly,
+	ScreenAlphaOnly,
 };
-constexpr size_t blendVariantCount = 9;
+constexpr size_t blendVariantCount = 16;
+
+/// The BlendVariant that blends like \a variant, but writes only alpha
+constexpr BlendVariant alphaOnly(const BlendVariant variant) {
+	return static_cast<BlendVariant>(static_cast<size_t>(variant) + blendVariantCount / 2);
+}
+static_assert(alphaOnly(BlendVariant::Composite) == BlendVariant::CompositeAlphaOnly);
+static_assert(alphaOnly(BlendVariant::Screen) == BlendVariant::ScreenAlphaOnly);
+
+/// Whether \a variant writes only alpha, see alphaOnly()
+constexpr bool isAlphaOnly(const BlendVariant variant) {
+	return static_cast<size_t>(variant) >= blendVariantCount / 2;
+}
 
 /// Why a render pass ends, which decides what happens to a multisampled texture that it draws into,
 /// see Impl::unbindTarget()
@@ -162,41 +184,48 @@ void configureBlending(MTLRenderPipelineColorAttachmentDescriptor* const attachm
 	attachment.writeMask = MTLColorWriteMaskAll;
 	switch (variant) {
 	case BlendVariant::Composite:
+	case BlendVariant::CompositeAlphaOnly:
 		break;
 	case BlendVariant::Premultiplied:
+	case BlendVariant::PremultipliedAlphaOnly:
 		attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
 		break;
 	case BlendVariant::Replace:
-		attachment.blendingEnabled = NO;
-		break;
 	case BlendVariant::ReplaceAlphaOnly:
 		attachment.blendingEnabled = NO;
-		attachment.writeMask = MTLColorWriteMaskAlpha;
 		break;
 	case BlendVariant::AddAlpha:
+	case BlendVariant::AddAlphaAlphaOnly:
 		// So that what's drawn into a FrameBuffer is as opaque as the most opaque of it when it's
 		// drawn again, see applyBlendMode()
 		attachment.destinationAlphaBlendFactor = MTLBlendFactorOne;
 		break;
 	// The following ones blend alpha like the colors, as glBlendFunc does
 	case BlendVariant::Additive:
+	case BlendVariant::AdditiveAlphaOnly:
 		attachment.destinationRGBBlendFactor = MTLBlendFactorOne;
 		attachment.sourceAlphaBlendFactor = MTLBlendFactorSourceAlpha;
 		attachment.destinationAlphaBlendFactor = MTLBlendFactorOne;
 		break;
 	case BlendVariant::PremultipliedAdditive:
+	case BlendVariant::PremultipliedAdditiveAlphaOnly:
 		attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
 		attachment.destinationRGBBlendFactor = MTLBlendFactorOne;
 		attachment.destinationAlphaBlendFactor = MTLBlendFactorOne;
 		break;
 	case BlendVariant::Multiply:
+	case BlendVariant::MultiplyAlphaOnly:
 		attachment.sourceRGBBlendFactor = MTLBlendFactorDestinationColor;
 		attachment.sourceAlphaBlendFactor = MTLBlendFactorDestinationAlpha;
 		break;
 	case BlendVariant::Screen:
+	case BlendVariant::ScreenAlphaOnly:
 		attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
 		attachment.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceColor;
 		break;
+	}
+	if (isAlphaOnly(variant)) {
+		attachment.writeMask = MTLColorWriteMaskAlpha;
 	}
 }
 
@@ -686,29 +715,34 @@ id<MTLRenderPipelineState> MetalRenderer::Impl::programPipeline(const MetalShade
 }
 
 BlendVariant MetalRenderer::Impl::blendVariant() const {
-	if (alphaOnlyWrite) {
-		return BlendVariant::ReplaceAlphaOnly;
+	auto variant = BlendVariant::Replace;
+	if (blendingEnabled) {
+		switch (spriteBlend) {
+		case SpriteBlend::Composite:
+			variant = BlendVariant::Composite;
+			break;
+		case SpriteBlend::Premultiplied:
+			variant = BlendVariant::Premultiplied;
+			break;
+		case SpriteBlend::AddAlpha:
+			variant = BlendVariant::AddAlpha;
+			break;
+		case SpriteBlend::Additive:
+			variant = BlendVariant::Additive;
+			break;
+		case SpriteBlend::PremultipliedAdditive:
+			variant = BlendVariant::PremultipliedAdditive;
+			break;
+		case SpriteBlend::Multiply:
+			variant = BlendVariant::Multiply;
+			break;
+		case SpriteBlend::Screen:
+			variant = BlendVariant::Screen;
+			break;
+		}
 	}
-	if (!blendingEnabled) {
-		return BlendVariant::Replace;
-	}
-	switch (spriteBlend) {
-	case SpriteBlend::Composite:
-		return BlendVariant::Composite;
-	case SpriteBlend::Premultiplied:
-		return BlendVariant::Premultiplied;
-	case SpriteBlend::AddAlpha:
-		return BlendVariant::AddAlpha;
-	case SpriteBlend::Additive:
-		return BlendVariant::Additive;
-	case SpriteBlend::PremultipliedAdditive:
-		return BlendVariant::PremultipliedAdditive;
-	case SpriteBlend::Multiply:
-		return BlendVariant::Multiply;
-	case SpriteBlend::Screen:
-		return BlendVariant::Screen;
-	}
-	return BlendVariant::Composite;
+	// Only masks the colours, like glColorMask on OpenGL: whether and how it's blended stays
+	return alphaOnlyWrite ? alphaOnly(variant) : variant;
 }
 
 size_t MetalRenderer::Impl::upload(const void* const data, const size_t bytes) {
