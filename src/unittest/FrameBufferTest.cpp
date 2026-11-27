@@ -384,11 +384,72 @@ TEST_CASE("FrameBuffer anti-aliased like the window") {
 #endif
 }
 
+namespace {
+
+/// Skips the test if jngl::readPixels() can't see what the window's multisampling has smoothed.
+/// That's the case with Mesa's software renderer (llvmpipe, e.g. on Xvfb): The window is
+/// multisampled there, but glReadPixels returns it without the samples resolved, i.e.
+/// stair-stepped. What an anti-aliased FrameBuffer has smoothed is seen nevertheless, as its
+/// samples are resolved before it's drawn onto the window.
+void skipUnlessReadPixelsSeesAntiAliasing() {
+#ifndef JNGL_GPU_BACKEND // those resolve the samples themselves when reading
+	// How many pixels around a black triangle with a slanted edge are grey, i.e. smoothed
+	const auto greys = [](const std::vector<float>& pixels) {
+		int count = 0;
+		for (int y = 5; y < 65; ++y) {
+			for (int x = 90; x < 230; ++x) {
+				const float red = pixels.at(static_cast<size_t>(y * 320 + x) * 3);
+				if (red > 0.1f && red < 0.9f) {
+					++count;
+				}
+			}
+		}
+		return count;
+	};
+	jngl::drawTriangle(jngl::Vec2(-60, -25), jngl::Vec2(60, -25), jngl::Vec2(-60, 25));
+	const auto direct = jngl::readPixels();
+	// The same again, but blitted into a framebuffer without multisampling first, which resolves
+	// the samples. That tells a window that isn't anti-aliased (which mustn't be skipped) from one
+	// whose anti-aliasing just can't be read.
+	std::vector<float> resolved(direct.size());
+	GLint oldReadFramebuffer = 0;
+	GLint oldDrawFramebuffer = 0;
+	GLint oldRenderbuffer = 0;
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldReadFramebuffer);
+	glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDrawFramebuffer);
+	glGetIntegerv(GL_RENDERBUFFER_BINDING, &oldRenderbuffer);
+	GLuint renderbuffer = 0;
+	glGenRenderbuffers(1, &renderbuffer);
+	glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 320, 70);
+	GLuint framebuffer = 0;
+	glGenFramebuffers(1, &framebuffer);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+	glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+	                          renderbuffer);
+	glBlitFramebuffer(0, 0, 320, 70, 0, 0, 320, 70, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+	glReadPixels(0, 0, 320, 70, GL_RGB, GL_FLOAT, resolved.data());
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+	glBindRenderbuffer(GL_RENDERBUFFER, oldRenderbuffer);
+	glDeleteFramebuffers(1, &framebuffer);
+	glDeleteRenderbuffers(1, &renderbuffer);
+	Fixture::reset();
+	if (greys(direct) == 0 && greys(resolved) > 50) {
+		SKIP("glReadPixels doesn't resolve the window's samples here");
+	}
+#endif
+}
+
+} // namespace
+
 TEST_CASE("Window still anti-aliased after a FrameBuffer has been used") {
 	Fixture f(1.f);
 	if (!jngl::pWindow->isMultisampleSupported()) {
 		SKIP("Multisampling isn't supported here");
 	}
+	skipUnlessReadPixelsSeesAntiAliasing();
 	// How many pixels around a black triangle with a slanted edge are grey, i.e. smoothed
 	const auto greys = []() {
 		jngl::drawTriangle(jngl::Vec2(-60, -25), jngl::Vec2(60, -25), jngl::Vec2(-60, 25));
@@ -421,6 +482,7 @@ TEST_CASE("Window keeps what's been drawn before a FrameBuffer is drawn into") {
 	if (!jngl::pWindow->isMultisampleSupported()) {
 		SKIP("Multisampling isn't supported here");
 	}
+	skipUnlessReadPixelsSeesAntiAliasing();
 	// A black triangle with a slanted edge on the left, then a FrameBuffer, then a black square on
 	// the right: both on the window, the triangle smoothed
 	jngl::drawTriangle(jngl::Vec2(-150, -25), jngl::Vec2(-30, -25), jngl::Vec2(-150, 25));
