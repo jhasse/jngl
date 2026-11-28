@@ -13,51 +13,63 @@ LG webOS and the Web.
 [![Portal Dogs running on the Switch](https://user-images.githubusercontent.com/80071/105062511-f651d480-5a7a-11eb-8cd3-260c7929353a.gif)](https://portaldogs.com/)
 
 ### Building from Source
-```bash
+
+```sh
 cmake -Bbuild
 cmake --build build
 ./build/jngl-test
 ```
 
 ## Linux
+
 ### Ubuntu
-```bash
+```sh
 sudo apt-get install libgl1-mesa-dev libfreetype6-dev libfontconfig1-dev libpng-dev \
 libxxf86vm-dev libvorbis-dev cmake g++ libwebp-dev git libsdl3-dev
 ```
+
 ### Fedora
-```bash
+
+```sh
 sudo dnf install fontconfig-devel freetype-devel libvorbis-devel libwebp-devel cmake \
 ninja-build SDL3-devel gcc-c++ libatomic libavformat-free-devel libswscale-free-devel
 ```
+
 The last two are only needed if you plan to use [VideoRecorder](https://bixense.com/jngl/classjngl_1_1VideoRecorder.html#details).
+
 ### Arch Linux
-```bash
+```sh
 pacman -Syu --needed cmake gcc sdl3 pkg-config fontconfig libwebp libvorbis
 ```
 
 ## Windows
+
 ### MSYS2 / MinGW-w64
+
 Set up [MSYS2](https://www.msys2.org/) and install the following in a MinGW-w64 Win64 Shell:
-```bash
+```sh
 pacman -Syu --needed mingw-w64-x86_64-gcc \
 mingw-w64-x86_64-freetype mingw-w64-x86_64-libvorbis mingw-w64-x86_64-libwebp \
 mingw-w64-x86_64-dlfcn mingw-w64-x86_64-cmake make mingw-w64-x86_64-gdb \
 mingw-w64-x86_64-libtheora mingw-w64-x86_64-SDL3
 ```
 ### Visual Studio 2017 or newer
-```bash
+
+```sh
 cmake -Bbuild -DFETCHCONTENT_QUIET=0
 ```
 Then open `build/jngl.sln` in Visual Studio.
 
 ### Vulkan
+
 Install the Vulkan SDK, including shaderc, and open a new terminal so that `VULKAN_SDK` and
 `PATH` include it. Enable the Vulkan renderer with the default SDL3 window backend:
-```bash
+
+```sh
 cmake -Bbuild-vulkan -DJNGL_VULKAN=1 -DJNGL_WINAPI=OFF
 cmake --build build-vulkan --config Release
 ```
+
 The same option works with cja: `cja build -DJNGL_VULKAN=1`.
 
 The built-in shaders are compiled during the build by `jngl-shaderc`, which needs
@@ -69,14 +81,17 @@ the graphics driver; users need a Vulkan-capable driver, but do not need the SDK
 ### Direct3D 12
 The Direct3D 12 renderer also needs the Vulkan SDK to build, for its shader compilers
 (GLSL is compiled to SPIR-V and translated to HLSL by SPIRV-Cross):
-```bash
+
+```sh
 cmake -Bbuild-d3d12 -DJNGL_D3D12=1 -DJNGL_WINAPI=OFF
 cmake --build build-d3d12 --config Release
 ```
+
 During the build, `shaderc_shared.dll` and `spirv-cross-c-shared.dll` from the SDK's `Bin`
 directory must be on `PATH`. Unlike Vulkan, it doesn't compile shaders at runtime, so a Direct3D 12
 build doesn't need any DLLs of the SDK. Instead, a game's shaders have to be compiled at build
 time, into a header with a `jngl::ShaderBytecode` for each `jngl::ShaderProgram`:
+
 ```cmake
 jngl_compile_shaders(${CMAKE_CURRENT_BINARY_DIR}/shaders.hpp shaders
                      blur=data/blur.frag outline=data/outline.vert,data/outline.frag)
@@ -91,7 +106,7 @@ is installed.
 
 ## macOS
 Use [Homebrew](http://brew.sh/) to install the build dependencies:
-```bash
+```sh
 brew install sdl3 freetype libvorbis webp pkg-config cmake ffmpeg
 ```
 
@@ -101,12 +116,14 @@ brew install sdl3 freetype libvorbis webp pkg-config cmake ffmpeg
 The experimental Metal renderer needs shaderc to build, for its shader compiler (GLSL is compiled
 to SPIR-V and translated to the Metal Shading Language by SPIRV-Cross, which is downloaded and
 built along with JNGL):
-```bash
+
+```sh
 brew install shaderc
 cmake -Bbuild-metal -DJNGL_METAL=ON
 cmake --build build-metal
 ./build-metal/jngl-test
 ```
+
 The same option works with cja: `cja build -DJNGL_METAL=1`.
 
 Like Direct3D 12, it doesn't compile GLSL at runtime, so a game's shaders have to be compiled at
@@ -119,7 +136,7 @@ To have Metal check how it's used, run a Debug build with `MTL_DEBUG_LAYER=1`.
 
 ### Vulkan
 Install the Vulkan dependencies, including the MoltenVK driver, which runs on Metal, and select it:
-```bash
+```sh
 brew install molten-vk vulkan-loader vulkan-headers shaderc vulkan-tools vulkan-validationlayers
 export VK_DRIVER_FILES="$(brew --prefix)/etc/vulkan/icd.d/MoltenVK_icd.json"
 vulkaninfo --summary
@@ -129,7 +146,7 @@ cmake --build build-vulkan
 ```
 
 To enable Homebrew's validation layer in Debug builds, also set:
-```bash
+```sh
 export VK_ADD_LAYER_PATH="$(brew --prefix)/share/vulkan/explicit_layer.d"
 export DYLD_LIBRARY_PATH="$(brew --prefix vulkan-validationlayers)/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
 ```
@@ -144,7 +161,7 @@ When distributing a Vulkan build, bundle the loader and driver with the applicat
 1. Install the Android SDK and set `ANDROID_HOME` to point to it.
 2. In the Android SDK Manager, install the NDK build tools.
 3. Run the following command to test via ADB:
-```bash
+```sh
 lus android-run
 ```
 Alternatively, open `android/test` in Android Studio and build from there.
@@ -159,7 +176,7 @@ time with `jngl_compile_shaders()`, like for Direct3D 12 (see above).
 
 ## iOS
 Generate an Xcode project using CMake:
-```bash
+```sh
 cmake -Bbuild-ios -GXcode -DCMAKE_TOOLCHAIN_FILE=cmake/iOS.toolchain.cmake -DIOS_PLATFORM=SIMULATOR
 ```
 Then open and build `build-ios/jngl.xcodeproj` in Xcode.
@@ -168,9 +185,11 @@ Then open and build `build-ios/jngl.xcodeproj` in Xcode.
 Instead of OpenGL ES, which iOS has deprecated, the experimental Metal renderer (see macOS above)
 can be used on iOS and tvOS, too. Building it needs shaderc on the Mac that's building
 (`brew install shaderc`), for `jngl-shaderc`, which is built for the Mac along with the project:
-```bash
+
+```sh
 cmake -Bbuild-ios -GXcode -DCMAKE_TOOLCHAIN_FILE=cmake/iOS.toolchain.cmake -DIOS_PLATFORM=SIMULATOR -DJNGL_METAL=ON
 ```
+
 As on macOS, a game's shaders have to be compiled with `jngl_compile_shaders()`.
 
 ## Example Usage
