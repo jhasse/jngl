@@ -173,6 +173,9 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>draw</b> (<a class="e
 void&#160;</td><td class="memItemRight" valign="bottom"><b>drawClipped</b> (<a class="el" href="classjngl_1_1Vec2.html">Vec2</a> start, <a class="el" href="classjngl_1_1Vec2.html">Vec2</a> end) const</td></tr>
 <tr class="memdesc:a0702d08a03df924e22a53b22228c8ad3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Draw a cutout of the sprite. drawClipped({0, 0}, {1, 1}) would draw it normally. <br /></td></tr>
 <tr class="separator:a0702d08a03df924e22a53b22228c8ad3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a773ca47146b8b9f14d72f64cd7e3fd36" id="r_a773ca47146b8b9f14d72f64cd7e3fd36"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a773ca47146b8b9f14d72f64cd7e3fd36">drawClipped</a> (<a class="el" href="classjngl_1_1Mat3.html">Mat3</a> <a class="el" href="namespacejngl.html#acfcb9cdf97108d05cf2b0da911c93a4c">modelview</a>, <a class="el" href="classjngl_1_1Vec2.html">Vec2</a> start, <a class="el" href="classjngl_1_1Vec2.html">Vec2</a> end) const</td></tr>
+<tr class="memdesc:a773ca47146b8b9f14d72f64cd7e3fd36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Draws a cutout of the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a> using <em>modelview</em>, ignores the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a>'s position.  <br /></td></tr>
+<tr class="separator:a773ca47146b8b9f14d72f64cd7e3fd36"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a89c331aee86657889c1f1d8233c6051f" id="r_a89c331aee86657889c1f1d8233c6051f"><td class="memItemLeft" align="right" valign="top"><a id="a89c331aee86657889c1f1d8233c6051f" name="a89c331aee86657889c1f1d8233c6051f"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>drawMesh</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/container/vector.html">std::vector</a>&lt; <a class="el" href="structjngl_1_1Vertex.html">Vertex</a> &gt; &amp;vertexes, const <a class="el" href="classjngl_1_1ShaderProgram.html">ShaderProgram</a> *=nullptr) const</td></tr>
 <tr class="memdesc:a89c331aee86657889c1f1d8233c6051f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Draws a list of triangles with the sprite's texture on it using the global modelview from <a class="el" href="namespacejngl.html#acfcb9cdf97108d05cf2b0da911c93a4c" title="Returns a copy of the global ModelView matrix.">jngl::modelview()</a> <br /></td></tr>
@@ -696,7 +699,7 @@ Collaboration diagram for Sprite:</div>
 </div>
 </div>
 <a id="a87204f6bbbca14af2ddbc524f499f8f2" name="a87204f6bbbca14af2ddbc524f499f8f2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a87204f6bbbca14af2ddbc524f499f8f2">&#9670;&#160;</a></span>drawClipped()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a87204f6bbbca14af2ddbc524f499f8f2">&#9670;&#160;</a></span>drawClipped() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -725,6 +728,42 @@ Collaboration diagram for Sprite:</div>
 </div><div class="memdoc">
 <dl class="deprecated"><dt><b><a class="el" href="deprecated.html#_deprecated000027">Deprecated</a></b></dt><dd>Use new drawClipped(Vec2, Vec2) method instead </dd></dl>
 
+</div>
+</div>
+<a id="a773ca47146b8b9f14d72f64cd7e3fd36" name="a773ca47146b8b9f14d72f64cd7e3fd36"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a773ca47146b8b9f14d72f64cd7e3fd36">&#9670;&#160;</a></span>drawClipped() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void drawClipped </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classjngl_1_1Mat3.html">Mat3</a></td>          <td class="paramname"><span class="paramname"><em>modelview</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classjngl_1_1Vec2.html">Vec2</a></td>          <td class="paramname"><span class="paramname"><em>start</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classjngl_1_1Vec2.html">Vec2</a></td>          <td class="paramname"><span class="paramname"><em>end</em></span>&#160;) const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Draws a cutout of the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a> using <em>modelview</em>, ignores the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a>'s position. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">start</td><td>Top-left corner of the cutout, {0, 0} being the top-left of the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a> </td></tr>
+    <tr><td class="paramname">end</td><td>Bottom-right corner of the cutout, {1, 1} being the bottom-right of the <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a></td></tr>
+  </table>
+  </dd>
+</dl>
+<p>The cutout is drawn where it would be if the whole <a class="el" href="classjngl_1_1Sprite.html" title="Higher-level representation of an image.">Sprite</a> was drawn centered by draw(const Mat3&amp;, const ShaderProgram*), so drawClipped(modelview, {0, 0}, {1, 1}) is the same as draw(modelview). Example to only draw the left half: </p><div class="fragment"><div class="line">sprite.drawClipped(<a class="code hl_function" href="namespacejngl.html#acfcb9cdf97108d05cf2b0da911c93a4c">jngl::modelview</a>().<a class="code hl_function" href="namespacejngl.html#ae34bb82fbe517542fed56f90cf125d36">translate</a>(position), { 0, 0 }, { 0.5, 1 });</div>
+</div><!-- fragment --> 
 </div>
 </div>
 <a id="af160dd21f6023cd9809cb36bb67e91dd" name="af160dd21f6023cd9809cb36bb67e91dd"></a>
@@ -805,7 +844,7 @@ template&lt;class Vect &gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00279">279</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00292">292</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
 
 </div>
 </div>
@@ -834,7 +873,7 @@ template&lt;class Vect &gt; </div>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00285">285</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00298">298</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
 
 </div>
 </div>
@@ -877,7 +916,7 @@ template&lt;class Vect &gt; </div>
 
 <p>Function which actually loads the sprite. </p>
 
-<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00274">274</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="Sprite_8hpp_source.html#l00287">287</a> of file <a class="el" href="Sprite_8hpp_source.html">Sprite.hpp</a>.</p>
 
 </div>
 </div>
