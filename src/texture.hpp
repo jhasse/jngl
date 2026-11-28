@@ -55,8 +55,10 @@ public:
 	/// Sprite::drawLerped
 	void drawLerped(const Mat3& modelview, Rgb color, float red, float green, float blue,
 	                Alpha alpha) const;
-	void drawClipped(float xstart, float xend, float ystart, float yend, float red, float green,
-	                 float blue, float alpha) const;
+	/// Draws the part of the texture from \a xstart, \a ystart to \a xend, \a yend (in [0, 1]),
+	/// with its top-left corner at the origin of \a modelview
+	void drawClipped(const Mat3& modelview, float xstart, float xend, float ystart, float yend,
+	                 Rgba color) const;
 	void drawMesh(const std::vector<Vertex>& vertexes) const;
 
 	/// Like draw(const Mat3&, Rgba, const ShaderProgram*), but with \a vertexes instead of the quad

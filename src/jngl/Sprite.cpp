@@ -409,11 +409,17 @@ void Sprite::drawClipped(float xstart, float xend, float ystart, float yend) con
 void Sprite::drawClipped(const Vec2 start, const Vec2 end) const {
 	pushMatrix();
 	opengl::translate(static_cast<float>(position.x), static_cast<float>(position.y));
-	texture->drawClipped(static_cast<float>(start.x), static_cast<float>(end.x),
-	                     static_cast<float>(start.y), static_cast<float>(end.y),
-	                     gSpriteColor.getRed(), gSpriteColor.getGreen(), gSpriteColor.getBlue(),
-	                     gSpriteColor.getAlpha());
+	texture->drawClipped(opengl::modelview, static_cast<float>(start.x), static_cast<float>(end.x),
+	                     static_cast<float>(start.y), static_cast<float>(end.y), gSpriteColor);
 	popMatrix();
+}
+
+void Sprite::drawClipped(Mat3 modelview, const Vec2 start, const Vec2 end) const {
+	// Keep the cutout where it would be if the whole Sprite was drawn centered:
+	modelview *= boost::qvm::translation_mat(boost::qvm::vec<double, 2>(
+	    { (start.x - 0.5) * getWidth(), (start.y - 0.5) * getHeight() }));
+	texture->drawClipped(modelview, static_cast<float>(start.x), static_cast<float>(end.x),
+	                     static_cast<float>(start.y), static_cast<float>(end.y), gSpriteColor);
 }
 
 void Sprite::drawMesh(const Mat3& modelview, const std::vector<Vertex>& vertexes,

@@ -232,6 +232,19 @@ public:
 	/// Draw a cutout of the sprite. drawClipped({0, 0}, {1, 1}) would draw it normally.
 	void drawClipped(Vec2 start, Vec2 end) const;
 
+	/// Draws a cutout of the Sprite using \a modelview, ignores the Sprite's position
+	///
+	/// \param start Top-left corner of the cutout, {0, 0} being the top-left of the Sprite
+	/// \param end Bottom-right corner of the cutout, {1, 1} being the bottom-right of the Sprite
+	///
+	/// The cutout is drawn where it would be if the whole Sprite was drawn centered by
+	/// draw(const Mat3&, const ShaderProgram*), so drawClipped(modelview, {0, 0}, {1, 1}) is the
+	/// same as draw(modelview). Example to only draw the left half:
+	/// \code
+	/// sprite.drawClipped(jngl::modelview().translate(position), { 0, 0 }, { 0.5, 1 });
+	/// \endcode
+	void drawClipped(Mat3 modelview, Vec2 start, Vec2 end) const;
+
 	/// Draws a list of triangles with the sprite's texture on it using the global modelview from
 	/// jngl::modelview()
 	void drawMesh(const std::vector<Vertex>& vertexes, const ShaderProgram* = nullptr) const;

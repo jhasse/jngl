@@ -190,6 +190,28 @@ TEST_CASE("Loader") {
 )");
 	}
 }
+TEST_CASE("drawClipped with Mat3") {
+	Fixture f(1.5f);
+	jngl::Sprite sprite("jngl.webp");
+	const auto modelview = jngl::modelview().scale(0.4f).translate({ -200, 0 });
+	sprite.draw(modelview);
+	const auto whole = f.getAsciiArt();
+
+	Fixture::reset();
+	sprite.drawClipped(modelview, { 0, 0 }, { 1, 1 });
+	CHECK(f.getAsciiArt() == whole);
+
+	Fixture::reset();
+	sprite.drawClipped(modelview, { 0, 0 }, { 0.5, 1 });
+	CHECK(f.getAsciiArt() != whole);
+
+	// Cutouts stay where they would be in the whole Sprite, so two halves make up the whole:
+	Fixture::reset();
+	sprite.drawClipped(modelview, { 0, 0 }, { 0.5, 1 });
+	sprite.drawClipped(modelview, { 0.5, 0 }, { 1, 1 });
+	CHECK(f.getAsciiArt() == whole);
+}
+
 TEST_CASE("drawClipped") {
 	Fixture f(1.5f);
 	jngl::scale(0.4f);

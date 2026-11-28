@@ -182,9 +182,8 @@ void Texture::drawLerped(const Mat3& modelview, const Rgb color, const float red
 #endif
 }
 
-void Texture::drawClipped(const float xstart, const float xend, const float ystart,
-                          const float yend, const float red, const float green, const float blue,
-                          const float alpha) const {
+void Texture::drawClipped(const Mat3& modelview, const float xstart, const float xend,
+                          const float ystart, const float yend, const Rgba color) const {
 	std::vector<float> vertexes = this->vertexes;
 
 	vertexes[8] *= (xend - xstart);
@@ -201,14 +200,14 @@ void Texture::drawClipped(const float xstart, const float xend, const float ysta
 #ifdef JNGL_GPU_BACKEND
 	if (gpuTexture) {
 		gpuRenderer().drawSprite(*gpuTexture, vertexes.data(), 4, PrimitiveType::TriangleFan,
-		                         opengl::modelview, Rgba(red, green, blue, alpha));
+		                         modelview, color);
 	}
 #else
 	opengl::bindVertexArray(opengl::vaoStream);
 	auto& shaderCache = ShaderCache::handle();
 	auto tmp = shaderCache.textureShaderProgram->use();
-	shaderCache.setTextureColorUniforms(Rgba(red, green, blue, alpha));
-	glUniformMatrix3fv(shaderCache.modelviewUniform, 1, GL_FALSE, opengl::modelview.data);
+	shaderCache.setTextureColorUniforms(color);
+	glUniformMatrix3fv(shaderCache.modelviewUniform, 1, GL_FALSE, modelview.data);
 	glBindBuffer(GL_ARRAY_BUFFER, opengl::vboStream); // VAO does NOT save the VBO binding
 	glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertexes.size() * sizeof(float)),
 	             vertexes.data(), GL_STREAM_DRAW);
