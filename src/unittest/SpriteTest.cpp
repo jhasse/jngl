@@ -133,6 +133,17 @@ TEST_CASE("drawLerped") {
 ▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓
 )");
 }
+TEST_CASE("jngl::load's Finally outlives the filename") {
+	Fixture f(1);
+	const std::string name = "./././././././././jngl.webp"; // too long for the small string buffer
+	{
+		auto filename = std::make_unique<std::string>(name);
+		const jngl::Finally finishLoading = jngl::load(*filename);
+		REQUIRE(jngl::TextureCache::handle().get(name) == nullptr);
+		filename.reset(); // the texture is only created when finishLoading gets destroyed
+	}
+	REQUIRE(jngl::TextureCache::handle().get(name) != nullptr);
+}
 TEST_CASE("TextureCache") {
 	{
 		Fixture f(1.9f);

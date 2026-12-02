@@ -594,7 +594,8 @@ Finally Sprite::LoadWebP(std::string_view filename, FILE* file, const bool halfL
 	auto imageData = std::make_shared<ImageDataWebP>(filename, file, getScaleFactor());
 	width = static_cast<float>(imageData->getImageWidth() * getScaleFactor());
 	height = static_cast<float>(imageData->getImageHeight() * getScaleFactor());
-	return Finally([imageData = std::move(imageData), filename, halfLoad, mipmap, this]() mutable {
+	return Finally([imageData = std::move(imageData), filename = std::string(filename), halfLoad,
+	                mipmap, this]() mutable {
 		loadTexture(imageData->getWidth(), imageData->getHeight(), filename, halfLoad, GL_RGBA,
 		            nullptr, imageData->pixels(), mipmap);
 	});
