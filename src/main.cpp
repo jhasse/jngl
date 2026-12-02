@@ -1032,9 +1032,9 @@ std::string getGraphicsApi() {
 #endif
 }
 
-Finally loadSound(const std::string&); // definied in SoundFile.cpp
+Finally loadSound(std::string_view); // definied in SoundFile.cpp
 
-Finally load(const std::string& filename) {
+Finally load(std::string_view filename) {
 	if (filename.length() >= 4) {
 		const auto ext = filename.substr(filename.length() - 4);
 		if (ext == ".ogg" || ext == ".mp3" || ext == ".OGG" || ext == ".MP3") {

@@ -367,20 +367,20 @@ private:
 
 void draw(std::string_view filename, double x, double y);
 
-template <class Vect> void draw(const std::string& filename, Vect pos) {
+template <class Vect> void draw(std::string_view filename, Vect pos) {
 	draw(filename, pos.x, pos.y);
 }
 
 /// Starts a thread to load \a filename and returns a Finally which will join it
 ///
 /// \param filename Name of an image file (extension is optional) or a .ogg/.mp3 sound file.
-Finally load(const std::string& filename);
+Finally load(std::string_view filename);
 
-void unload(const std::string& filename);
+void unload(std::string_view filename);
 
 void unloadAll();
 
-void drawClipped(const std::string& filename, double xposition, double yposition, float xstart,
+void drawClipped(std::string_view filename, double xposition, double yposition, float xstart,
                  float xend, float ystart, float yend);
 
 void setSpriteColor(unsigned char red, unsigned char green, unsigned char blue,
@@ -400,9 +400,9 @@ void pushSpriteAlpha(unsigned char alpha = 255);
 
 void popSpriteAlpha();
 
-int getWidth(const std::string& filename);
+int getWidth(std::string_view filename);
 
-int getHeight(const std::string& filename);
+int getHeight(std::string_view filename);
 
 #if __cplusplus >= 201703L
 [[nodiscard]]

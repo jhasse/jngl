@@ -397,7 +397,7 @@ void stop(const std::string& filename) {
 	}
 }
 
-Finally loadSound(const std::string& filename) {
+Finally loadSound(std::string_view filename) {
 	return Finally([soundFile = SoundFile::get(filename)]() { soundFile->load(); });
 }
 

@@ -49,15 +49,22 @@ void setSpriteAlpha(unsigned char alpha) {
 	gSpriteColor.setAlpha(Alpha::u8(alpha));
 }
 
+namespace {
+auto findSprite(std::string_view filename) {
+	auto& sprites = TextureCache::handle().sprites;
+#if __cpp_lib_generic_unordered_lookup
+	return sprites.find(filename);
+#else
+	return sprites.find(std::string(filename));
+#endif
+}
+} // namespace
+
 // halfLoad is used, if we only want to find out the width or height of an image. Load won't throw
 // an exception then
 Sprite& GetSprite(std::string_view filename, const Sprite::LoadType loadType) {
 	auto& sprites = TextureCache::handle().sprites;
-#if __cpp_lib_generic_unordered_lookup
-	auto it = sprites.find(filename);
-#else
-	auto it = sprites.find(std::string(filename));
-#endif
+	auto it = findSprite(filename);
 	if (it == sprites.end()) { // texture hasn't been loaded yet?
 		if (loadType != Sprite::LoadType::HALF) {
 			pWindow.ThrowIfNull();
@@ -74,14 +81,14 @@ void draw(std::string_view filename, double x, double y) {
 	s.draw();
 }
 
-void drawClipped(const std::string& filename, const double xposition, const double yposition,
+void drawClipped(std::string_view filename, const double xposition, const double yposition,
                  const float xstart, const float xend, const float ystart, const float yend) {
 	auto& s = GetSprite(filename);
 	s.setPos(xposition + xstart * s.getWidth(), yposition + ystart * s.getHeight());
 	s.drawClipped({ xstart, ystart }, { xend, yend });
 }
 
-Finally loadSprite(const std::string& filename) {
+Finally loadSprite(std::string_view filename) {
 	auto& loader = GetSprite(filename, Sprite::LoadType::THREADED).loader;
 	if (loader) {
 		auto rtn = std::move(*loader);
@@ -146,9 +153,11 @@ Sprite* Sprite::Loader::operator->() const {
 	return shared().get();
 }
 
-void unload(const std::string& filename) {
+void unload(std::string_view filename) {
 	auto& sprites = TextureCache::handle().sprites;
-	sprites.erase(filename);
+	if (const auto it = findSprite(filename); it != sprites.end()) {
+		sprites.erase(it);
+	}
 	TextureCache::handle().remove(filename);
 }
 
@@ -156,7 +165,7 @@ void unloadAll() {
 	TextureCache::destroy();
 }
 
-int getWidth(const std::string& filename) {
+int getWidth(std::string_view filename) {
 	const auto width =
 	    static_cast<int>(std::lround(GetSprite(filename, Sprite::LoadType::HALF).getWidth()));
 	if (!pWindow) {
@@ -165,7 +174,7 @@ int getWidth(const std::string& filename) {
 	return width;
 }
 
-int getHeight(const std::string& filename) {
+int getHeight(std::string_view filename) {
 	const auto height =
 	    static_cast<int>(std::lround(GetSprite(filename, Sprite::LoadType::HALF).getHeight()));
 	if (!pWindow) {
