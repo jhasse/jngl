@@ -1,13 +1,14 @@
-// Copyright 2023-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2023-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 // Based on the audio implementation of the psemek engine, see
 // https://lisyarus.github.io/blog/programming/2022/10/15/audio-mixing.html
 #include "mixer.hpp"
 
+#include "../log.hpp"
+
 #include <atomic_queue/atomic_queue.h>
 
 #include <algorithm>
-#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -28,8 +29,8 @@ Mixer::~Mixer() = default;
 void Mixer::gc() {
 	Stream* tmp;
 	while (impl->streamsToRemoveOnMainThread.try_pop(tmp)) {
-		auto it = std::find_if(streamsOnMainThread.begin(), streamsOnMainThread.end(),
-		                       [tmp](const auto& stream) { return stream.get() == tmp; });
+		auto it = std::ranges::find_if(streamsOnMainThread,
+		                               [tmp](const auto& stream) { return stream.get() == tmp; });
 		assert(it != streamsOnMainThread.end());
 		streamsOnMainThread.erase(it);
 	}
@@ -38,7 +39,13 @@ void Mixer::gc() {
 void Mixer::remove(const Stream* stream) {
 	gc();
 	assert(reinterpret_cast<uintptr_t>(stream) % 2 == 0); // NOLINT
-	impl->commands.push(reinterpret_cast<uintptr_t>(stream) + Impl::REMOVE_FLAG); // NOLINT
+	// try_push: a blocking push deadlocks when nothing drains the queue (DummyImpl only
+	// steps from the main loop; integration tests never reach it). The stream then just
+	// plays out and is GC'd when it ends.
+	if (!impl->commands.try_push(reinterpret_cast<uintptr_t>(stream) +
+	                             Impl::REMOVE_FLAG)) { // NOLINT
+		internal::debug("Mixer command queue full; dropping remove.");
+	}
 }
 
 void Mixer::rewind() {
@@ -57,8 +64,12 @@ bool Mixer::isPlaying() const {
 void Mixer::add(std::shared_ptr<Stream> stream) {
 	gc();
 	assert(reinterpret_cast<uintptr_t>(stream.get()) % 2 == 0); // NOLINT
-	impl->commands.push(reinterpret_cast<uintptr_t>(stream.get())); // NOLINT
-	streamsOnMainThread.emplace_back(std::move(stream));
+	// Same as remove(): never block the game thread waiting for the mixer to drain.
+	if (impl->commands.try_push(reinterpret_cast<uintptr_t>(stream.get()))) { // NOLINT
+		streamsOnMainThread.emplace_back(std::move(stream));
+	} else {
+		internal::debug("Mixer command queue full; dropping stream.");
+	}
 }
 
 size_t Mixer::read(float* data, size_t sample_count) {

@@ -1,17 +1,22 @@
-// Copyright 2023 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2023-2025 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #import "JNGLView.h"
 
 #include "../App.hpp"
 #include "../helper.hpp"
+#include "../paths.hpp"
 #include "../jngl.hpp"
 #include "../windowptr.hpp"
 #include "../jngl/AppParameters.hpp"
-#include "../jngl/sprite.hpp"
+#include "../jngl/Sprite.hpp"
 #include "windowimpl.hpp"
 #include "AppleController.h"
+#ifdef JNGL_METAL
+#include "../GpuBackend.hpp"
+#endif
 
+#include <cmath>
 #include <iostream>
 
 #import <GameController/GameController.h>
@@ -21,7 +26,11 @@ std::unique_ptr<jngl::App> jnglApp;
 @implementation JNGLView
 
 + (Class) layerClass {
+#ifdef JNGL_METAL
+	return [CAMetalLayer class];
+#else
 	return [CAEAGLLayer class];
+#endif
 }
 
 - (instancetype) initWithFrame: (CGRect)frame withAppParameters: (const jngl::AppParameters&)params {
@@ -33,16 +42,28 @@ std::unique_ptr<jngl::App> jnglApp;
 			}
 		}
 
-		CAEAGLLayer* eaglLayer = (CAEAGLLayer*) super.layer;
-		eaglLayer.opaque = YES;
+		self.layer.opaque = YES;
 
+		// During a rotation UIKit animates the bounds from the old to the new size, while we
+		// already render at the new size (see -layoutSubviews). With the default (scale to fill)
+		// the new frames would be shown stretched to the intermediate bounds:
+		self.contentMode = UIViewContentModeCenter;
+
+#ifdef JNGL_METAL
+		width = static_cast<int>(std::lround(self.bounds.size.width * self.contentScaleFactor));
+		height = static_cast<int>(std::lround(self.bounds.size.height * self.contentScaleFactor));
+		// It draws into the layer for as long as the view exists, also when showWindow is called
+		// again, so it's this view's, not the Window's
+		jngl::createGpuRenderer(self.layer);
+#else
+		CAEAGLLayer* eaglLayer = (CAEAGLLayer*) super.layer;
 		context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES3];
 
 		if (!context || ![EAGLContext setCurrentContext:context]) {
 			return nil;
 		}
 
-		GLuint framebuffer, renderbuffer;
+		GLuint framebuffer;
 		glGenFramebuffers(1, &framebuffer);
 		glGenRenderbuffers(1, &renderbuffer);
 
@@ -59,11 +80,16 @@ std::unique_ptr<jngl::App> jnglApp;
 
 		glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &width);
 		glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &height);
+#endif
+
+		if (params.screenSize) {
+			jngl::setScaleFactor(std::min(static_cast<double>(width) / params.screenSize->x,
+			                              static_cast<double>(height) / params.screenSize->y));
+		}
 
         cleanAppImpl = new jngl::Finally(jngl::App::instance().init(params));
-		jngl::showWindow("", width, height, true,
-		                 params.minAspectRatio ? *params.minAspectRatio : std::make_pair(1, 3),
-		                 params.maxAspectRatio ? *params.maxAspectRatio : std::make_pair(3, 1));
+		jngl::showWindow("", width, height, true, jngl::internal::getMinAspectRatio(params),
+		                 jngl::internal::getMaxAspectRatio(params));
 
 		CADisplayLink* displayLink;
 		displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawView:)];
@@ -77,14 +103,39 @@ std::unique_ptr<jngl::App> jnglApp;
 		startTime = -1;
 		pause = false;
 		needToResetFrameLimiter = false;
-		jngl::setConfigPath(std::string(NSSearchPathForDirectoriesInDomains(
-		                                    NSDocumentDirectory, NSUserDomainMask, YES)[0]
-		                                    .UTF8String) +
-		                    "/");
+		jngl::internal::setConfigPath(std::string(NSSearchPathForDirectoriesInDomains(
+		                                              NSDocumentDirectory, NSUserDomainMask, YES)[0]
+		                                              .UTF8String) +
+		                              "/");
 		impl = jngl::pWindow->getImpl();
 		[UIView setAnimationsEnabled:NO];
 	}
 	return self;
+}
+
+- (void)layoutSubviews {
+	[super layoutSubviews];
+	// Called e.g. when the device has been rotated. Then the renderbuffer needs to be resized, too:
+	const auto newWidth = std::lround(self.bounds.size.width * self.contentScaleFactor);
+	const auto newHeight = std::lround(self.bounds.size.height * self.contentScaleFactor);
+	if (newWidth == width && newHeight == height) {
+		return;
+	}
+#ifdef JNGL_METAL
+	width = static_cast<int>(newWidth);
+	height = static_cast<int>(newHeight);
+	// Its drawables get the layer's new size once the current frame has been presented
+	jngl::gpuRenderer().onResize(width, height);
+#else
+	[EAGLContext setCurrentContext:context];
+	glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+	[context renderbufferStorage:GL_RENDERBUFFER fromDrawable:(CAEAGLLayer*)self.layer];
+	glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &width);
+	glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &height);
+#endif
+	if (jngl::pWindow) {
+		jngl::pWindow->setActualSize(width, height);
+	}
 }
 
 - (void)dealloc {
@@ -107,13 +158,21 @@ std::unique_ptr<jngl::App> jnglApp;
 
 			jngl::pWindow->stepIfNeeded();
 		}
+#ifdef JNGL_METAL
+		// Like Window::mainLoop on the other platforms: begins the frame (or clears the one
+		// showWindow began), which SwapBuffers presents
+		jngl::clearBackBuffer();
+		jngl::pWindow->draw();
+		jngl::pWindow->SwapBuffers();
+#else
 		jngl::reset();
 		// jngl::clearBackgroundColor();
 		glClear(GL_COLOR_BUFFER_BIT);
 
 		jngl::pWindow->draw();
 		[context presentRenderbuffer:GL_RENDERBUFFER];
-		jngl::pWindow->sleepIfNeeded();
+#endif
+		impl->sleepIfNeeded();
 	}
 }
 
@@ -149,14 +208,14 @@ std::unique_ptr<jngl::App> jnglApp;
 -(void) insertText: (NSString*) text {
 	std::string c = text.UTF8String;
 	if (c == "\n") {
-		jngl::setKeyPressed(jngl::key::Return, true);
+		impl->enqueueReturn();
 	} else {
-		jngl::setKeyPressed(c, true);
+		impl->enqueueTextInput(c); // so that jngl::getTextInput() returns the typed character
 	}
 }
 
 -(void) deleteBackward {
-	jngl::setKeyPressed(jngl::key::BackSpace, true);
+	impl->enqueueBackspace();
 }
 
 -(BOOL) canBecomeFirstResponder {
@@ -169,8 +228,8 @@ std::unique_ptr<jngl::App> jnglApp;
 
 -(void) setPause: (bool) p {
 	if (p && !pause && jngl::pWindow) {
-		if (const auto work = jngl::pWindow->getWork()) {
-			work->onPauseEvent();
+		if (const auto scene = jngl::pWindow->getScene()) {
+			scene->onPauseEvent();
 		}
 	}
 	if (!p) {

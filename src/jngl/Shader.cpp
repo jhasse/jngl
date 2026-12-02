@@ -1,19 +1,33 @@
-// Copyright 2018-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2018-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "Shader.hpp"
 
 #include "../Shader_Impl.hpp"
 
-#if defined (JNGL_UWP) || defined (__EMSCRIPTEN__)
-#include "../log.hpp"
-#endif
-
 #include <sstream>
 #include <stdexcept>
 
+#if defined(JNGL_GPU_BACKEND) && !defined(JNGL_PRECOMPILED_SHADERS)
+#include "../spirv/ShaderCompiler.hpp"
+#endif
+
 namespace jngl {
 
+#ifdef JNGL_GPU_BACKEND
+Shader::Shader(const char* source, const Type type, const char* const /*gles20Source*/)
+: impl(std::make_unique<Impl>()) {
+#ifdef JNGL_PRECOMPILED_SHADERS
+	// Only compiled at build time by jngl-shaderc, see ShaderProgram(const ShaderBytecode&)
+	(void)type;
+#else
+	// What can be reported here, like on OpenGL. It's compiled with the program's other shader, see
+	// ShaderProgram.
+	checkGlsl(source, type);
+#endif
+	impl->source = source;
+}
+#else
 Shader::Shader(const char* source, const Type type, const char* const gles20Source [[maybe_unused]])
 : impl(std::make_unique<Impl>()) {
 	impl->id = glCreateShader(type == Type::VERTEX ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
@@ -27,7 +41,8 @@ Shader::Shader(const char* source, const Type type, const char* const gles20Sour
 #endif
 #ifdef GLAD_GL
 	if (const auto version = glGetString(GL_SHADING_LANGUAGE_VERSION)) {
-		std::istringstream tmp(reinterpret_cast<const char*>(version)); // e.g. "4.60 NVIDIA"
+		std::istringstream tmp(
+		    /*NOLINT*/ reinterpret_cast<const char*>(version)); // e.g. "4.60 NVIDIA"
 		uint32_t major;
 		uint32_t minor;
 		tmp >> major;
@@ -36,13 +51,6 @@ Shader::Shader(const char* source, const Type type, const char* const gles20Sour
 		if (tmp && major <= 1 && minor <= 20 && gles20Source) {
 			source = gles20Source;
 		}
-	}
-#endif
-#if defined (JNGL_UWP) || defined (__EMSCRIPTEN__)
-	if (gles20Source) {
-		source = gles20Source;
-	} else {
-		internal::warn("OpenGL ES 3.0 not supported on this platform!");
 	}
 #endif
 	glShaderSource(impl->id, 1, &source, nullptr);
@@ -64,6 +72,7 @@ Shader::Shader(const char* source, const Type type, const char* const gles20Sour
 		throw std::runtime_error(buffer);
 	}
 }
+#endif
 
 Shader::Shader(const std::istream& source, const Type type)
 : Shader([&source]() {
@@ -88,8 +97,8 @@ Shader::Shader(const std::istream& source, const Type type, const std::istream& 
 }().c_str()) {
 }
 
-Shader::~Shader() {
-	glDeleteShader(impl->id);
-}
+Shader::~Shader() = default;
+Shader::Shader(Shader&& other) noexcept = default;
+Shader& Shader::operator=(Shader&& other) noexcept = default;
 
 } // namespace jngl

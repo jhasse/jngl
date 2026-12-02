@@ -1,10 +1,14 @@
-// Copyright 2012-2020 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2012-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "../window.hpp"
+#include "../App.hpp"
 #include "../jngl.hpp"
 #include "windowimpl.hpp"
 #include "../main.hpp"
+#ifdef JNGL_GPU_BACKEND
+#include "../GpuBackend.hpp"
+#endif
 
 #include <stdexcept>
 
@@ -12,11 +16,15 @@ namespace jngl {
 
 Window::Window(const std::string& title, const int width, const int height, const bool fullscreen,
                const std::pair<int, int> minAspectRatio, const std::pair<int, int> maxAspectRatio)
-: impl(std::make_unique<WindowImpl>(this)), fullscreen_(fullscreen), isMouseVisible_(true),
-  relativeMouseMode(false), anyKeyPressed_(false), mousex_(0), mousey_(0), fontSize_(12),
-  width_(width), height_(height), fontName_("Arial.ttf") {
+: fullscreen_(fullscreen), isMouseVisible_(true), relativeMouseMode(false), anyKeyPressed_(false),
+  mousex_(0), mousey_(0), fontSize_(12), width_(width), height_(height), fontName_("Arial.ttf"),
+  impl(std::make_unique<WindowImpl>(this)) {
+#ifdef JNGL_GPU_BACKEND
+	// Which JNGLView has created before calling showWindow
+	isMultisampleSupported_ = gpuRenderer().isMultisampleSupported();
+#endif
 	calculateCanvasSize(minAspectRatio, maxAspectRatio);
-	Init(width, height, canvasWidth, canvasHeight);
+	initGl();
 }
 
 std::string Window::GetFontFileByName(const std::string& fontname) {
@@ -24,6 +32,7 @@ std::string Window::GetFontFileByName(const std::string& fontname) {
 }
 
 Window::~Window() {
+	releaseResources();
 }
 
 int Window::GetKeyCode(key::KeyType key) {
@@ -45,10 +54,19 @@ void Window::UpdateInput() {
 		if (controllerChangedCallback) {
 			controllerChangedCallback();
 		}
+		for (const auto& job : jobs) {
+			job->onControllersChanged();
+		}
+		if (currentWork_) {
+			currentWork_->onControllersChanged();
+		}
 	}
 }
 
 void Window::SwapBuffers() {
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().endFrame();
+#endif
 }
 
 void Window::SetMouseVisible(const bool) {
@@ -75,15 +93,15 @@ void Window::SetRelativeMouseMode(const bool relative) {
 	impl->setRelativeMouseMode(relative);
 }
 
+void Window::setMouseConfined(const bool confined) {
+	mouseConfined = confined;
+}
+
+bool Window::hasFocus() const {
+	return true;
+}
+
 void Window::SetIcon(const std::string&) {
-}
-
-float Window::getResizedWindowScalingX() const {
-	return 1.f;
-}
-
-float Window::getResizedWindowScalingY() const {
-	return 1.f;
 }
 
 int getDesktopWidth() {
@@ -102,6 +120,18 @@ void Window::setFullscreen(bool fullscreen) {
 	if (!fullscreen) {
 		debugLn("Can't unset fullscreen on iOS!");
 	}
+}
+
+void Window::startTextInputSession(TextInputType) {
+	setKeyboardVisible(true);
+}
+
+void Window::stopTextInputSession() {
+	setKeyboardVisible(false);
+}
+
+void Window::setTextInputArea(Rect, double) {
+	// TODO: reposition the IME candidate window
 }
 
 void setCursor(Cursor) {}

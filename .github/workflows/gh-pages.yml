@@ -5,11 +5,11 @@ jobs:
   doxygen:
     runs-on: ubuntu-latest
     container:
-      image: registry.fedoraproject.org/fedora-minimal:40
+      image: registry.fedoraproject.org/fedora-minimal:41
     steps:
       - name: Install dependencies
-        run: microdnf install -y git graphviz doxygen cmake make tar xz rsync
-      - uses: actions/checkout@v4
+        run: microdnf install -y git graphviz doxygen cmake make tar xz rsync texlive-latex texlive-newunicodechar texlive-dvips pdf2svg ghostscript
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Build
@@ -17,10 +17,11 @@ jobs:
           cmake .
           make
           doxygen
+          cp index.html html/
         working-directory: doc
       - name: Deploy 🚀
         uses: JamesIves/github-pages-deploy-action@releases/v4
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/main'
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: gh-pages

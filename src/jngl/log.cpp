@@ -1,4 +1,4 @@
-// Copyright 2024 Jan Niklas Hasse <jhasse@gmail.com>
+// Copyright 2024-2026 Jan Niklas Hasse <jhasse@gmail.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 #include "log.hpp"
 
@@ -27,14 +27,28 @@ std::string shortenDisplayName() {
 }
 } // namespace
 
-void trace(const std::string& line) {
+void trace(const std::string& line [[maybe_unused]]) {
 #ifndef NDEBUG
-	internal::log(shortenDisplayName(), "\x1b[1;36mtrace\x1b[0m", line);
+	internal::log(shortenDisplayName(), "\x1b[37mtrace\x1b[0m", line);
+#endif
+}
+
+void debug(Vec2 v) {
+	debug("{}", v);
+}
+
+void debug(const std::string& line [[maybe_unused]]) {
+#ifndef NDEBUG
+	internal::log(shortenDisplayName(), "\x1b[36mdebug\x1b[0m", line);
 #endif
 }
 
 void info(const std::string& line) {
 	internal::log(shortenDisplayName(), "\x1b[32minfo\x1b[0m", line);
+}
+
+void log(std::string_view levelName, const std::string& line) {
+	internal::log(shortenDisplayName(), "\x1b[35m" + std::string(levelName) + "\x1b[0m", line);
 }
 
 void warn(const std::string& line) {

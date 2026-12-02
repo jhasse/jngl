@@ -1,4 +1,4 @@
-// Copyright 2013-2020 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2013-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "../window.hpp"
@@ -10,9 +10,9 @@ namespace jngl {
 Window::Window(const std::string& /*title*/, const int width, const int height,
                const bool fullscreen, const std::pair<int, int> minAspectRatio,
                const std::pair<int, int> maxAspectRatio)
-: impl(std::make_unique<WindowImpl>(this, minAspectRatio, maxAspectRatio)), fullscreen_(fullscreen),
-  isMouseVisible_(true), relativeMouseMode(false), anyKeyPressed_(false), mousex_(0), mousey_(0),
-  fontSize_(12), width_(width), height_(height), fontName_("") {
+: fullscreen_(fullscreen), isMouseVisible_(true), relativeMouseMode(false), anyKeyPressed_(false),
+  mousex_(0), mousey_(0), fontSize_(12), width_(width), height_(height), fontName_(""),
+  impl(std::make_unique<WindowImpl>(this, minAspectRatio, maxAspectRatio)) {
 	mouseDown_.fill(false);
 	mousePressed_.fill(false);
 
@@ -20,15 +20,9 @@ Window::Window(const std::string& /*title*/, const int width, const int height,
 	UpdateInput();
 }
 
-std::string Window::GetFontFileByName(const std::string& fontname) {
-	std::string tmp = fontname;
-	if (fontname == "sans-serif") {
-		tmp = "Arial";
-	}
-	return tmp + ".ttf";
+Window::~Window() {
+	releaseResources();
 }
-
-Window::~Window() = default;
 
 int Window::GetKeyCode(key::KeyType key) {
 	return key;
@@ -64,23 +58,23 @@ void Window::SetRelativeMouseMode(const bool relative) {
 	impl->setRelativeMouseMode(relative);
 }
 
+void Window::setMouseConfined(const bool confined) {
+	mouseConfined = confined;
+}
+
+bool Window::hasFocus() const {
+	return impl->focused;
+}
+
 void Window::SetIcon(const std::string&) {
 }
 
-float Window::getResizedWindowScalingX() const {
-	return 1.f;
-}
-
-float Window::getResizedWindowScalingY() const {
-	return 1.f;
-}
-
 int getDesktopWidth() {
-	return pWindow ? pWindow->getWidth() : -1;
+	return pWindow ? pWindow->getActualWidth() : -1;
 }
 
 int getDesktopHeight() {
-	return pWindow ? pWindow->getHeight() : -1;
+	return pWindow ? pWindow->getActualHeight() : -1;
 }
 
 } // namespace jngl

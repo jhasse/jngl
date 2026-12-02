@@ -1,10 +1,13 @@
-// Copyright 2007-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2007-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
-#define _LIBCPP_DISABLE_DEPRECATION_WARNINGS
+#define _LIBCPP_DISABLE_DEPRECATION_WARNINGS // NOLINT
+#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING // NOLINT
 #include "freetype.hpp"
 
+#include "FontImpl.hpp"
 #include "helper.hpp"
+#include "jngl/Finally.hpp"
 #include "jngl/ScaleablePixels.hpp"
 #include "jngl/matrix.hpp"
 #include "jngl/screen.hpp"
@@ -18,6 +21,7 @@
 #include FT_GLYPH_H
 
 #include <cassert>
+#include <cmath>
 #include <codecvt>
 #include <locale>
 #include <memory>
@@ -27,17 +31,17 @@ namespace jngl {
 Character::Character(const char32_t ch, const unsigned int fontHeight, FT_Face face,
                      FT_Stroker stroker) {
 	const auto flags = FT_LOAD_TARGET_LIGHT | FT_LOAD_DEFAULT;
-	if (FT_Load_Char(face, ch, flags)) {
+	if (FT_Load_Char(face, ch, flags) != 0) {
 		const std::string msg =
 		    std::string("FT_Load_Glyph failed. Character: ") + std::to_string(ch);
 		// Load a question mark instead
-		if (FT_Load_Glyph(face, FT_Get_Char_Index(face, '?'), flags)) {
+		if (FT_Load_Glyph(face, FT_Get_Char_Index(face, '?'), flags) != 0) {
 			throw std::runtime_error(msg);
 		}
 		internal::error(msg);
 	}
 	FT_Glyph glyph;
-	if (FT_Get_Glyph(face->glyph, &glyph)) {
+	if (FT_Get_Glyph(face->glyph, &glyph) != 0) {
 		throw std::runtime_error("FT_Get_Glyph failed");
 	}
 	if (stroker) {
@@ -66,7 +70,8 @@ Character::Character(const char32_t ch, const unsigned int fontHeight, FT_Face f
 			data[y][x * 4 + 2] = 255;
 			unsigned char alpha = 0;
 			if (bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
-				if (bitmap.buffer[y * bitmap.pitch + x / 8] & (0x80 >> (x % 8))) {
+				if ((bitmap.buffer[static_cast<ptrdiff_t>(y * bitmap.pitch) + x / 8] &
+				     (0x80 >> (x % 8))) != 0) {
 					alpha = 255;
 				} else {
 					alpha = 0;
@@ -80,8 +85,8 @@ Character::Character(const char32_t ch, const unsigned int fontHeight, FT_Face f
 		}
 	}
 
-	texture_ =
-	    new Texture(static_cast<float>(width), static_cast<float>(height), width, height, &data[0]);
+	texture_ = new Texture(static_cast<float>(width), static_cast<float>(height),
+	                       static_cast<int>(width), height, data.data());
 	for (auto d : data) {
 		delete[] d;
 	}
@@ -90,11 +95,12 @@ Character::Character(const char32_t ch, const unsigned int fontHeight, FT_Face f
 	left_ = Pixels(bitmap_glyph->left);
 }
 
+// The color the next characters are drawn with, set by FontImpl::print
+Rgba gTextColor{ 0, 0, 0, 1 };
+
 void Character::draw(Mat3& modelview) const {
 	if (texture_) {
-		glUniformMatrix3fv(Texture::modelviewUniform, 1, GL_FALSE,
-		                   Mat3(modelview).translate(left_, top_).data);
-		texture_->draw();
+		texture_->draw(Mat3(modelview).translate(left_, top_), gTextColor);
 	}
 	modelview.translate(width_, 0_px);
 }
@@ -107,28 +113,32 @@ Character::~Character() {
 	delete texture_;
 }
 
-Character& FontImpl::GetCharacter(std::string::iterator& it, const std::string::iterator end) {
+Character& FontImpl::getCharacter(std::string::iterator& it,
+                                  const std::string::iterator end) const {
 #ifdef _MSC_VER
 	// https://stackoverflow.com/questions/32055357/visual-studio-c-2015-stdcodecvt-with-char16-t-or-char32-t
 	static std::wstring_convert<std::codecvt_utf8<int32_t>, int32_t> cvt;
 #else
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 	static std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> cvt;
+#pragma GCC diagnostic pop
 #endif
 	const char& ch = (*it); // Just to have less code
 	char32_t unicodeCharacter = ch;
-	if (ch & 0x80) { // first bit (Check if this is an Unicode character)
+	if ((ch & 0x80) != 0) { // first bit (Check if this is an Unicode character)
 		const char* sourceEnd = &ch + 2;
 		// sourceEnd has to be the next character after the utf-8 sequence
 		const static auto ERROR_MSG = "Invalid UTF-8 string!";
 		if (++it == end) {
 			throw std::runtime_error(ERROR_MSG);
 		}
-		if (ch & 0x20) { // third bit
+		if ((ch & 0x20) != 0) { // third bit
 			if (++it == end) {
 				throw std::runtime_error(ERROR_MSG);
 			}
 			++sourceEnd;
-			if (ch & 0x10) { // fourth bit
+			if ((ch & 0x10) != 0) { // fourth bit
 				if (++it == end) {
 					throw std::runtime_error(ERROR_MSG);
 				}
@@ -146,7 +156,7 @@ Character& FontImpl::GetCharacter(std::string::iterator& it, const std::string::
 
 FontImpl::FontImpl(const std::string& relativeFilename, unsigned int height, float strokePercentage)
 : height_(static_cast<unsigned int>(height * getScaleFactor())),
-  lineHeight(static_cast<int>(height_ * LINE_HEIGHT_FACOTR)) {
+  lineHeight(static_cast<int>(height_ * LINE_HEIGHT_FACTOR)) {
 	auto filename = pathPrefix + relativeFilename;
 	if (!fileExists(filename)) {
 		if (!fileExists(relativeFilename)) {
@@ -158,7 +168,7 @@ FontImpl::FontImpl(const std::string& relativeFilename, unsigned int height, flo
 		filename = relativeFilename;
 	}
 	if (++instanceCounter == 1) {
-		if (FT_Init_FreeType(&library)) {
+		if (FT_Init_FreeType(&library) != 0) {
 			--instanceCounter;
 			throw std::runtime_error("FT_Init_FreeType failed");
 		}
@@ -166,7 +176,7 @@ FontImpl::FontImpl(const std::string& relativeFilename, unsigned int height, flo
 	auto& fileCache = fileCaches[filename];
 	bytes = fileCache.lock();
 	if (bytes) {
-		internal::debug("Reusing font buffer for {}... ", filename);
+		internal::trace("Reusing font buffer for {}... ", filename);
 	} else {
 		internal::debug("Loading font {}...", filename);
 
@@ -194,9 +204,11 @@ FontImpl::FontImpl(const std::string& relativeFilename, unsigned int height, flo
 	// For some twisted reason, Freetype measures font size
 	// in terms of 1/64ths of pixels.  Thus, to make a font
 	// h pixels high, we need to request a size of h*64.
-	FT_Set_Char_Size(face, height_ * 64, height_ * 64, 96, 96);
+	FT_Set_Char_Size(face, static_cast<FT_F26Dot6>(height_) * 64,
+	                 static_cast<FT_F26Dot6>(height_) * 64, 96, 96);
 
-	FT_Fixed strokeWidth = std::lround(strokePercentage * static_cast<float>(height) * 0.64);
+	FT_Fixed strokeWidth =
+	    std::lround(strokePercentage * static_cast<double>(height) * getScaleFactor() * 0.64);
 	if (strokeWidth != 0) {
 		FT_Stroker_New(library, &stroker);
 		FT_Stroker_Set(stroker, strokeWidth, FT_STROKER_LINECAP_ROUND, FT_STROKER_LINEJOIN_ROUND,
@@ -214,36 +226,38 @@ FontImpl::~FontImpl() {
 	}
 }
 
-Pixels FontImpl::getTextWidth(const std::string& text) {
+double FontImpl::getTextWidth(std::string_view text) const {
 	auto maxWidth = 0_px;
-	std::vector<std::string> lines(splitlines(text));
+	std::vector<std::string> lines(splitlines(std::string(text)));
 
 	auto lineEnd = lines.end();
 	for (auto lineIter = lines.begin(); lineIter != lineEnd; ++lineIter) {
 		auto lineWidth = 0_px;
 		auto charEnd = lineIter->end();
 		for (auto charIter = lineIter->begin(); charIter != charEnd; ++charIter) {
-			lineWidth += GetCharacter(charIter, charEnd).getWidth();
+			lineWidth += getCharacter(charIter, charEnd).getWidth();
 		}
 		if (lineWidth > maxWidth) {
 			maxWidth = lineWidth;
 		}
 	}
-	return maxWidth;
+	return static_cast<double>(ScaleablePixels{ Pixels{ maxWidth } });
 }
 
-Pixels FontImpl::getLineHeight() const {
-	return Pixels(lineHeight);
+double FontImpl::getLineHeight() const {
+	return static_cast<double>(ScaleablePixels{ Pixels{ lineHeight } });
 }
 
 void FontImpl::setLineHeight(Pixels h) {
 	lineHeight = static_cast<int>(h);
 }
 
-void FontImpl::print(Mat3 modelview, const std::string& text) {
-	auto context = Texture::textureShaderProgram->use();
-	glUniform4f(Texture::shaderSpriteColorUniform, gFontColor.getRed(), gFontColor.getGreen(),
-	            gFontColor.getBlue(), gFontColor.getAlpha());
+void FontImpl::print(const Mat3& modelview, std::string_view text) const {
+	print(modelview, std::string(text), gFontColor);
+}
+
+void FontImpl::print(Mat3 modelview, const std::string& text, Rgba color) const {
+	gTextColor = color;
 	std::vector<std::string> lines(splitlines(text));
 
 	auto lineEnd = lines.end();
@@ -252,7 +266,7 @@ void FontImpl::print(Mat3 modelview, const std::string& text) {
 		auto charEnd = lineIter->end();
 		Mat3 modelviewCopy = modelview;
 		for (auto charIter = lineIter->begin(); charIter != charEnd; ++charIter) {
-			GetCharacter(charIter, charEnd).draw(modelviewCopy);
+			getCharacter(charIter, charEnd).draw(modelviewCopy);
 		}
 		if (++lineIter == lineEnd) {
 			break;
@@ -262,9 +276,7 @@ void FontImpl::print(Mat3 modelview, const std::string& text) {
 }
 
 void FontImpl::print(const ScaleablePixels x, const ScaleablePixels y, const std::string& text) {
-	auto context = Texture::textureShaderProgram->use();
-	glUniform4f(Texture::shaderSpriteColorUniform, gFontColor.getRed(), gFontColor.getGreen(),
-	            gFontColor.getBlue(), gFontColor.getAlpha());
+	gTextColor = gFontColor;
 	const int xRounded = static_cast<int>(std::lround(static_cast<double>(Pixels{ x })));
 	const int yRounded = static_cast<int>(std::lround(static_cast<double>(Pixels{ y })));
 	std::vector<std::string> lines(splitlines(text));
@@ -278,7 +290,7 @@ void FontImpl::print(const ScaleablePixels x, const ScaleablePixels y, const std
 
 		auto charEnd = lineIter->end();
 		for (auto charIter = lineIter->begin(); charIter != charEnd; ++charIter) {
-			GetCharacter(charIter, charEnd).draw(modelview);
+			getCharacter(charIter, charEnd).draw(modelview);
 		}
 	}
 }

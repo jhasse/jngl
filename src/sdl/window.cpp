@@ -1,27 +1,64 @@
-// Copyright 2011-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2011-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "../App.hpp"
+#ifdef JNGL_GPU_BACKEND
+#include "../GpuBackend.hpp"
+#endif
+#include "../helper.hpp"
 #include "../jngl/ImageData.hpp"
+#include "../jngl/other.hpp"
 #include "../jngl/screen.hpp"
 #include "../jngl/window.hpp"
-#include "../jngl/work.hpp"
 #include "../log.hpp"
 #include "../main.hpp"
+#include "../opengl.hpp"
 #include "../windowptr.hpp"
 #include "windowimpl.hpp"
 
+#include <array>
 #include <cassert>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <stdexcept>
-#if defined(_WIN32) && !defined(JNGL_UWP)
+#include <string_view>
+#ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #endif
 
 namespace jngl {
 
+namespace {
+/// The character the key with \a keycode types without Shift, as it's stored in
+/// Window::characterDown_, e.g. "a", "1", "ä" or " ", or "" if it doesn't type one, e.g. F1
+std::string keyCharacter(const SDL_Keycode keycode) {
+	if ((keycode & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK)) != 0) {
+		// The keyboard layout has no character for it, so SDL names it after a US keyboard's key
+		const char* const name = SDL_GetKeyName(keycode);
+		return std::strlen(name) == 1
+		           ? std::string(
+		                 1, static_cast<char>(std::tolower(static_cast<unsigned char>(name[0]))))
+		           : "";
+	}
+	// Not Return, Tab, Escape, Backspace or Delete. Apart from those, the keycode of a key that
+	// types a character is the character's code point.
+	if (keycode < SDLK_SPACE || keycode == SDLK_DELETE || keycode > 0x10FFFF) {
+		return "";
+	}
+	std::array<char, 4> utf8{};
+	char* const end = SDL_UCS4ToUTF8(keycode, utf8.data());
+	// Emscripten's keycodes are for what's typed with Shift, if it's held
+	return withoutShift(std::string(utf8.data(), end));
+}
+} // namespace
+
 void setProcessSettings() {
-#if defined(_WIN32) && !defined(JNGL_UWP)
+#ifdef _WIN32
 	static bool called = false;
 	if (called) {
 		return;
@@ -35,39 +72,70 @@ void setProcessSettings() {
 
 Window::Window(const std::string& title, int width, int height, const bool fullscreen,
                const std::pair<int, int> minAspectRatio, const std::pair<int, int> maxAspectRatio)
-: impl(std::make_unique<WindowImpl>()), fullscreen_(fullscreen), width_(width), height_(height),
-  fontName_(GetFontFileByName("Arial")) {
-	SDL::init();
+: fullscreen_(fullscreen), width_(width), height_(height), fontName_(GetFontFileByName("Arial")),
+  impl(std::make_unique<WindowImpl>()) {
+	SDL::handle();
 
+#ifdef JNGL_VULKAN
+	Uint32 flags = SDL_WINDOW_VULKAN;
+#elif defined(JNGL_D3D12)
+	Uint32 flags = 0; // D3D12Renderer creates the swap chain for the window's HWND itself
+#elif defined(JNGL_METAL)
+	Uint32 flags = SDL_WINDOW_METAL; // MetalRenderer gives it a CAMetalLayer
+#else
 #ifdef __APPLE__ // https://stackoverflow.com/a/26981800/647898
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#endif
+#ifdef __EMSCRIPTEN__
+	// SDL defaults to OpenGL ES 2.0 (= WebGL 1), but we link with -sMIN_WEBGL_VERSION=2
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	// SDL's default of 8 gives the canvas an alpha channel, which the browser uses to blend it
+	// with the page behind it. Drawing anything translucent lowers the alpha that ends up in the
+	// canvas, so the page's background would shine through there.
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
 #endif
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
-	Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
+	Uint32 flags = SDL_WINDOW_OPENGL; // TODO: SDL_WINDOW_SHOWN
+#endif
+	// Drawn into all the same, but never shown, e.g. for tests where SDL's offscreen video driver
+	// isn't available: it needs EGL, which Windows doesn't have
+	if (const char* const hidden = std::getenv("JNGL_HIDDEN_WINDOW");
+	    hidden && std::string_view(hidden) != "0") {
+		flags |= SDL_WINDOW_HIDDEN;
+	}
+	if (internal::getHighDpi()) {
+		flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	}
 	if (fullscreen) {
-		if (width == getDesktopWidth() && height == getDesktopHeight()) {
-			flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-		} else {
-			flags |= SDL_WINDOW_FULLSCREEN;
+		flags |= SDL_WINDOW_FULLSCREEN;
+		if (width != getDesktopWidth() || height != getDesktopHeight()) {
+			// Do the scaling ourself using the projection matrix:
+			setScaleFactor(std::min(static_cast<double>(getDesktopWidth()) / width,
+			                        static_cast<double>(getDesktopHeight()) / height));
+			width_ = width = getDesktopWidth();
+			height_ = height = getDesktopHeight();
 		}
 	} else {
 		flags |= SDL_WINDOW_RESIZABLE; // if we make fullscreen window resizeable on GNOME, it will
 		                               // be reduced in its height (SDL bug?).
 	}
 
-#ifdef JNGL_UWP
-	isMultisampleSupported_ = false; // crashes on Xbox since ANGLE uses a PixelShader 4.1 for
-	                                 // multi-sampling and Xbox only supports 4.0 in UWP mode.
-#endif
+#ifdef JNGL_GPU_BACKEND
+	impl->sdlWindow = SDL_CreateWindow(title.c_str(), width, height, flags);
+	if (!impl->sdlWindow) {
+		throw std::runtime_error(SDL_GetError());
+	}
+#else
 	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	const auto create = [this, &title, width, height, flags]() {
-		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, isMultisampleSupported_ ? 4 : 0);
-		return SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-		                        width, height, flags);
+		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES,
+		                    isMultisampleSupported_ ? MULTISAMPLE_SAMPLES : 0);
+		return SDL_CreateWindow(title.c_str(), width, height, flags);
 	};
 	if ((impl->sdlWindow = create()) == nullptr) {
 		internal::debug("Recreating window without Anti-Aliasing support.");
@@ -79,27 +147,46 @@ Window::Window(const std::string& title, int width, int height, const bool fulls
 
 	impl->context = SDL_GL_CreateContext(impl->sdlWindow);
 #ifdef GLAD_GL
-	const auto glVersion = gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress));
+	const auto glVersion =
+	    gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress)); // NOLINT
 	if (glVersion < GLAD_MAKE_VERSION(2, 0)) {
 		throw std::runtime_error("Your graphics card is missing OpenGL 2.0 support (it supports " +
 		                         std::to_string(GLAD_VERSION_MAJOR(glVersion)) + "." +
-		                         std::to_string(GLAD_VERSION_MINOR(glVersion)) + ").");
+		                         std::to_string(GLAD_VERSION_MINOR(glVersion)) + ")."
+#ifdef _WIN32
+		                         + "\n\nEither install your graphic card's latest driver or "
+		                           "https://apps.microsoft.com/detail/9NQPSL29BFFF."
+#endif
+		);
 	}
 #endif
 
 	if (isMultisampleSupported_) {
 		int openglMSAA;
-		if (SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &openglMSAA) != 0) {
+		if (!SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &openglMSAA)) {
 			internal::debug("Recreating window and OpenGL Context without Anti-Aliasing support.");
-			SDL_GL_DeleteContext(impl->context);
+			SDL_GL_DestroyContext(impl->context);
 			SDL_DestroyWindow(impl->sdlWindow);
 			isMultisampleSupported_ = false;
 			impl->sdlWindow = create();
 			impl->context = SDL_GL_CreateContext(impl->sdlWindow);
+#ifdef GLAD_GL
+			gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress)); // NOLINT
+#endif
 		}
 	}
+#endif // JNGL_GPU_BACKEND
 
-#if !defined(__linux__) || SDL_VERSION_ATLEAST(2, 30, 0)
+	if (fullscreen) {
+		// SDL3 (unlike SDL2) doesn't wait for the window to become fullscreen, which can take a
+		// while: macOS moves it into a Space of its own with an animation. Only then does the
+		// window have its final size, which there is smaller than the display's if that has a
+		// notch. Without waiting the first frames would be drawn for the display's size and the
+		// scale factor, which can't change later, wouldn't fit the window. Does nothing where
+		// becoming fullscreen is immediate.
+		SDL_SyncWindow(impl->sdlWindow);
+	}
+
 	// This code was written for UWP, Emscripten and macOS (annoying HiDPI scaling by SDL2). On
 	// Linux (GNOME) it results in the top of the window being cut off (by the header bar height?).
 	// The bug seems to be fixed in newer SDL2 (or GNOME) versions.
@@ -119,22 +206,28 @@ Window::Window(const std::string& title, int width, int height, const bool fulls
 		}
 	}
 
-	SDL_GL_GetDrawableSize(impl->sdlWindow, &width_, &height_);
-#endif
-	impl->actualWidth = width_;
-	impl->actualHeight = height_;
-	impl->hidpiScaleFactor = static_cast<float>(width_) / width;
+	SDL_GetWindowSizeInPixels(impl->sdlWindow, &width_, &height_);
+	impl->hidpiScaleFactor = static_cast<float>(width_) / static_cast<float>(width);
 	setScaleFactor(getScaleFactor() * impl->hidpiScaleFactor);
 	calculateCanvasSize(minAspectRatio, maxAspectRatio);
-	impl->actualCanvasWidth = canvasWidth;
-	impl->actualCanvasHeight = canvasHeight;
-	Init(width_, height_, canvasWidth, canvasHeight);
+
+#ifdef JNGL_GPU_BACKEND
+	// Brings up the device and swapchain at the aligned pixel size, gpuRenderer() works from here on
+	// (e.g. in App::initGl below)
+	createGpuRenderer(impl->sdlWindow);
+	isMultisampleSupported_ = gpuRenderer().isMultisampleSupported();
+#endif
+	initGl();
+
+	// Unlike SDL2, which implicitly enabled text input on desktop, SDL3 doesn't deliver
+	// SDL_EVENT_TEXT_INPUT events until text input has been explicitly started. TextInputSession
+	// (or, for old code that hasn't migrated yet, jngl::getTextInput()) is responsible for that;
+	// jngl::showWindow() re-applies whichever of those was active right after constructing this
+	// Window, since neither survives this Window being recreated (e.g. by toggling fullscreen).
 }
 
 Window::~Window() {
-	// This is rather dirty, but needed for the rare case that one wants to create a window after
-	// hiding a previous one and doesn't reset the scale factor:
-	setScaleFactor(getScaleFactor() / impl->hidpiScaleFactor);
+	releaseResources();
 }
 
 int Window::GetKeyCode(key::KeyType key) {
@@ -233,13 +326,18 @@ void Window::UpdateInput() {
 		mousex_ = 0;
 		mousey_ = 0;
 	}
+	if (impl->cursor != impl->currentCursor) {
+		impl->currentCursor = impl->cursor;
+		impl->sdlCursor.reset(SDL_CreateSystemCursor(impl->cursor));
+		SDL_SetCursor(impl->sdlCursor.get());
+	}
 	SDL_Event event;
-	while (SDL_PollEvent(&event) != 0) {
+	while (SDL_PollEvent(&event)) {
 		switch (event.type) {
-		case SDL_QUIT:
+		case SDL_EVENT_QUIT:
 			quit();
 			break;
-		case SDL_MOUSEMOTION:
+		case SDL_EVENT_MOUSE_MOTION:
 			if (relativeMouseMode) {
 				mousex_ += event.motion.xrel;
 				mousey_ += event.motion.yrel;
@@ -249,32 +347,36 @@ void Window::UpdateInput() {
 			}
 			break;
 #ifndef __APPLE__ // Somehow the trackpad on a Macbook is handled as a touch screen?
-		case SDL_FINGERUP:
+		case SDL_EVENT_FINGER_UP:
 			mouseDown_.at(0) = false;
 			mouseDown_.at(0) = false;
 			impl->currentFingerId = nullopt;
 			multitouch = false;
 			break;
-		case SDL_FINGERDOWN:
-			if (impl->currentFingerId && *impl->currentFingerId != event.tfinger.fingerId) {
+		case SDL_EVENT_FINGER_DOWN:
+			if (impl->currentFingerId && *impl->currentFingerId != event.tfinger.fingerID) {
 				multitouch = true;
 			}
-			impl->currentFingerId = event.tfinger.fingerId;
+			impl->currentFingerId = event.tfinger.fingerID;
 			mouseDown_.at(0) = true;
 			mousePressed_.at(0) = true;
-			needToBeSetFalse_.push(&mousePressed_[0]);
+			needToBeSetFalse_.push(mousePressed_.data());
 			[[fallthrough]];
-		case SDL_FINGERMOTION:
+		case SDL_EVENT_FINGER_MOTION: {
+			// tfinger is normalized to the window, mousex_ and mousey_ are in window coordinates
+			// like event.motion (i.e. not multiplied by hidpiScaleFactor yet)
+			const float windowWidth = static_cast<float>(actualWidth) / impl->hidpiScaleFactor;
+			const float windowHeight = static_cast<float>(actualHeight) / impl->hidpiScaleFactor;
 			if (relativeMouseMode) {
-				mousex_ = int(std::lround(event.tfinger.dx * float(width_)));
-				mousey_ = int(std::lround(event.tfinger.dy * float(height_)));
+				mousex_ = jngl::round(event.tfinger.dx * windowWidth);
+				mousey_ = jngl::round(event.tfinger.dy * windowHeight);
 			} else {
-				mousex_ = int(std::lround(event.tfinger.x * float(width_)));
-				mousey_ = int(std::lround(event.tfinger.y * float(height_)));
+				mousex_ = jngl::round(event.tfinger.x * windowWidth);
+				mousey_ = jngl::round(event.tfinger.y * windowHeight);
 			}
-			break;
+		} break;
 #endif
-		case SDL_MOUSEBUTTONDOWN: {
+		case SDL_EVENT_MOUSE_BUTTON_DOWN: {
 			int button = -1;
 			if (event.button.button == SDL_BUTTON_LEFT) {
 				button = 0;
@@ -292,11 +394,11 @@ void Window::UpdateInput() {
 			}
 			break;
 		}
-		case SDL_MOUSEWHEEL: {
+		case SDL_EVENT_MOUSE_WHEEL: {
 			mouseWheel += event.wheel.y;
 			break;
 		}
-		case SDL_MOUSEBUTTONUP: {
+		case SDL_EVENT_MOUSE_BUTTON_UP: {
 			int button = -1;
 			if (event.button.button == SDL_BUTTON_LEFT) {
 				button = 0;
@@ -313,121 +415,121 @@ void Window::UpdateInput() {
 			}
 			break;
 		}
-		case SDL_TEXTINPUT:
+		case SDL_EVENT_TEXT_INPUT:
 			textInput += event.text.text;
+			internal::feedTextInput(event.text.text);
 			break;
-		case SDL_KEYDOWN: {
+		case SDL_EVENT_KEY_DOWN: {
 			static bool wasFullscreen = fullscreen_;
-			if (event.key.repeat != 0u && fullscreen_ != wasFullscreen) {
+			if (event.key.repeat && fullscreen_ != wasFullscreen) {
 				// SDL2 with Xorg has a bug, that it sends a key repeat event when toggling
 				// fullscreen. So let's ignore the second event
 				break;
 			}
 			wasFullscreen = fullscreen_;
 
-			keyDown_[event.key.keysym.sym] = true;
-			keyPressed_[event.key.keysym.sym] = true;
-			const char* name = SDL_GetKeyName(event.key.keysym.sym);
-			if (strlen(name) == 1) {
-				std::string tmp;
-				if (getKeyDown(key::ShiftL) || getKeyDown(key::ShiftR)) {
-					tmp.append(1, name[0]);
-				} else {
-					tmp.append(1, tolower(name[0]));
-				}
-				characterDown_[tmp] = true;
-				characterPressed_[tmp] = true;
-				needToBeSetFalse_.push(&characterPressed_[tmp]);
+			keyDown_[event.key.key] = true;
+			keyPressed_[event.key.key] = true;
+			const auto character = keyCharacter(event.key.key);
+			if (!character.empty()) {
+				const auto typed = getKeyDown(key::ShiftL) || getKeyDown(key::ShiftR)
+				                       ? withShift(character)
+				                       : character;
+				characterDown_[typed] = true;
+				characterPressed_[typed] = true;
+				needToBeSetFalse_.push(&characterPressed_[typed]);
 			}
-			if (event.key.keysym.sym == SDLK_SPACE) {
-				characterDown_[" "] = true;
-				characterPressed_[" "] = true;
-				needToBeSetFalse_.push(&characterPressed_[" "]);
-			} else if (event.key.keysym.sym == SDLK_ESCAPE) {
-				if (const auto& work = getWork()) {
-					work->onBackEvent();
+			if (const auto type = keyTypeOf(event.key.key)) {
+				addKeyPressed(*type);
+			} else if (!character.empty()) {
+				addKeyPressed(Key(character));
+			}
+			if (!event.key.repeat && event.key.key == SDLK_RETURN && getKeyDown(key::Alt)) {
+				if (const auto& scene = getScene()) {
+					scene->onToggleFullscreen();
 				}
 			}
 			anyKeyPressed_ = true;
 			break;
 		}
-		case SDL_KEYUP: {
-			keyDown_[event.key.keysym.sym] = false;
-			keyPressed_[event.key.keysym.sym] = false;
-			const char* name = SDL_GetKeyName(event.key.keysym.sym);
-			if (strlen(name) == 1) {
-				std::string tmp(1, name[0]);
-				characterDown_[tmp] = false;
-				tmp[0] = tolower(name[0]);
-				characterDown_[tmp] = false;
-			}
-			if (event.key.keysym.sym == SDLK_SPACE) {
-				characterDown_[" "] = false;
+		case SDL_EVENT_KEY_UP: {
+			keyDown_[event.key.key] = false;
+			keyPressed_[event.key.key] = false;
+			if (const auto character = keyCharacter(event.key.key); !character.empty()) {
+				// Shift might have been let go of in the meantime, or pressed
+				characterDown_[character] = false;
+				characterDown_[withShift(character)] = false;
 			}
 			break;
 		}
-		case SDL_JOYDEVICEADDED:
-		case SDL_JOYDEVICEREMOVED:
+		case SDL_EVENT_JOYSTICK_ADDED:
+		case SDL_EVENT_JOYSTICK_REMOVED:
 			if (controllerChangedCallback) {
 				controllerChangedCallback();
 			}
-			break;
-		case SDL_WINDOWEVENT:
-			if (!impl->firstFrame && event.window.event == SDL_WINDOWEVENT_RESIZED) {
-				const int originalWidth = width_;
-				const int originalHeight = height_;
-				SDL_GL_GetDrawableSize(impl->sdlWindow, &width_, &height_);
-				impl->actualWidth = width_;
-				impl->actualHeight = height_;
-				impl->actualCanvasWidth = canvasWidth;
-				impl->actualCanvasHeight = canvasHeight;
-				calculateCanvasSize({ canvasWidth, canvasHeight }, { canvasWidth, canvasHeight });
-				const float tmpWidth = (float(width_) / canvasWidth) * impl->actualCanvasWidth;
-				const float tmpHeight = (float(height_) / canvasHeight) * impl->actualCanvasHeight;
-				const auto l = -1.f / 2.f;
-				const auto r = 1.f / 2.f;
-				const auto b = 1.f / 2.f;
-				const auto t = -1.f / 2.f;
-				opengl::projection = { 1.f / float(tmpWidth) * 2.f / (r - l),
-					                   0.f,
-					                   0.f,
-					                   -(r + l) / (r - l),
-					                   0.f,
-					                   1.f / float(tmpHeight) * 2.f / (t - b),
-					                   0.f,
-					                   -(t + b) / (t - b),
-					                   0.f,
-					                   0.f,
-					                   -1.f,
-					                   0.f,
-					                   0.f,
-					                   0.f,
-					                   0.f,
-					                   1.f };
-				App::instance().updateProjectionMatrix();
-				updateViewportAndLetterboxing(width_, height_, canvasWidth, canvasHeight);
-				// restore the values in canvasWidth and canvasHeight because our scaleFactor didn't
-				// change:
-				std::swap(canvasWidth, impl->actualCanvasWidth);
-				std::swap(canvasHeight, impl->actualCanvasHeight);
-				width_ = originalWidth;
-				height_ = originalHeight;
+			for (const auto& job : jobs) {
+				job->onControllersChanged();
 			}
+			if (currentWork_) {
+				currentWork_->onControllersChanged();
+			}
+			break;
+		case SDL_EVENT_WINDOW_RESIZED:
+		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
+			int newWidth = 0;
+			int newHeight = 0;
+			SDL_GetWindowSizeInPixels(impl->sdlWindow, &newWidth, &newHeight);
+			// Update hidpiScaleFactor in case the window moved to a screen with different scaling
+			// (e.g. moving between a Retina and a non-Retina display on macOS):
+			int logicalWidth = newWidth;
+			int logicalHeight = newHeight;
+			SDL_GetWindowSize(impl->sdlWindow, &logicalWidth, &logicalHeight);
+			if (logicalWidth > 0) {
+				impl->hidpiScaleFactor =
+				    static_cast<float>(newWidth) / static_cast<float>(logicalWidth);
+			}
+#ifdef JNGL_GPU_BACKEND
+			gpuRenderer().onResize(newWidth, newHeight);
+#endif
+			setActualSize(newWidth, newHeight);
+		} break;
+		case SDL_EVENT_DROP_FILE:
+			if (event.drop.data) {
+				std::filesystem::path path(event.drop.data);
+				// SDL3 owns event.drop.data — do not free it manually
+				assert(std::filesystem::exists(path));
+				for (const auto& job : jobs) {
+					job->onFileDrop(path);
+				}
+				if (currentWork_) {
+					currentWork_->onFileDrop(path);
+				}
+			}
+			break;
+		case SDL_EVENT_WINDOW_MINIMIZED:
+			if (const auto& scene = getScene()) {
+				internal::debug("Window lost focus.");
+				scene->onPauseEvent();
+			}
+			break;
 		}
 	}
 }
 
 void Window::SwapBuffers() {
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().endFrame();
+#else
 	SDL_GL_SwapWindow(impl->sdlWindow);
-	impl->firstFrame = false;
+#endif
 }
 
 void Window::SetMouseVisible(const bool visible) {
 	isMouseVisible_ = visible;
 	if (visible) {
-		SDL_ShowCursor(SDL_ENABLE);
+		SDL_ShowCursor();
 	} else {
-		SDL_ShowCursor(SDL_DISABLE);
+		SDL_HideCursor();
 	}
 }
 
@@ -436,15 +538,13 @@ void Window::SetTitle(const std::string& title) {
 }
 
 void Window::SetMouse(const int xposition, const int yposition) {
-	SDL_WarpMouseInWindow(
-	    impl->sdlWindow,
-	    static_cast<int>(std::lround(static_cast<float>(xposition) / impl->hidpiScaleFactor)),
-	    static_cast<int>(std::lround(static_cast<float>(yposition) / impl->hidpiScaleFactor)));
+	SDL_WarpMouseInWindow(impl->sdlWindow,
+	                      jngl::round(static_cast<float>(xposition) / impl->hidpiScaleFactor),
+	                      jngl::round(static_cast<float>(yposition) / impl->hidpiScaleFactor));
 }
 
 void Window::SetRelativeMouseMode(const bool relative) {
-	int rtn = SDL_SetRelativeMouseMode(relative ? SDL_TRUE : SDL_FALSE);
-	if (rtn == -1) {
+	if (!SDL_SetWindowRelativeMouseMode(impl->sdlWindow, relative)) {
 		throw std::runtime_error("Relative mouse mode not supported.");
 	}
 	relativeMouseMode = relative;
@@ -452,93 +552,185 @@ void Window::SetRelativeMouseMode(const bool relative) {
 		mousex_ = 0;
 		mousey_ = 0;
 	} else {
-		SDL_GetMouseState(&mousex_, &mousey_);
+		float fx = 0.f;
+		float fy = 0.f;
+		SDL_GetMouseState(&fx, &fy);
+		mousex_ = jngl::round(fx);
+		mousey_ = jngl::round(fy);
 	}
+}
+
+void Window::setMouseConfined(const bool confined) {
+	mouseConfined = confined;
+	// SDL only grabs the mouse while the window has focus
+	if (!SDL_SetWindowMouseGrab(impl->sdlWindow, confined)) {
+		internal::warn("Couldn't confine the mouse to the window: {}", SDL_GetError());
+	}
+}
+
+bool Window::hasFocus() const {
+	return (SDL_GetWindowFlags(impl->sdlWindow) & SDL_WINDOW_INPUT_FOCUS) != 0;
 }
 
 void Window::SetIcon(const std::string& filepath) {
 	auto imageData = ImageData::load(filepath);
 	const int CHANNELS = 4;
-	SDL_Surface* const surface = SDL_CreateRGBSurfaceFrom(
-	    const_cast<uint8_t*>(imageData->pixels()) /* NOLINT */, imageData->getWidth(),
-	    imageData->getHeight(), CHANNELS * 8, CHANNELS * imageData->getWidth(), 0x000000ff,
-	    0x0000ff00, 0x00ff0000, 0xff000000);
+	const int pitch = CHANNELS * imageData->getWidth();
+	SDL_Surface* surface = SDL_CreateSurfaceFrom(
+		imageData->getWidth(), imageData->getHeight(), SDL_PIXELFORMAT_RGBA32,
+		const_cast<uint8_t*>(imageData->pixels()) /* NOLINT */, pitch);
 
 	if (surface == nullptr) {
 		internal::error(SDL_GetError());
 		return;
 	}
 
-	SDL_SetWindowIcon(impl->sdlWindow, surface);
-	SDL_FreeSurface(surface);
+	if (!SDL_SetWindowIcon(impl->sdlWindow, surface)) {
+		internal::error(SDL_GetError());
+	}
+	SDL_DestroySurface(surface);
 }
 
 int getDesktopWidth() {
 	setProcessSettings();
-	SDL::init();
-	SDL_DisplayMode mode;
-	SDL_GetDesktopDisplayMode(0, &mode);
-	return mode.w;
+	SDL::handle();
+	const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+	if (!mode) {
+		throw std::runtime_error(SDL_GetError());
+	}
+	return mode->w;
 }
 
 int getDesktopHeight() {
 	setProcessSettings();
-	SDL::init();
-	SDL_DisplayMode mode;
-	SDL_GetDesktopDisplayMode(0, &mode);
-	return mode.h;
+	SDL::handle();
+	const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+	if (!mode) {
+		throw std::runtime_error(SDL_GetError());
+	}
+	return mode->h;
 }
 
 void Window::setFullscreen(bool f) {
-	Uint32 flag = 0;
-	if (f) {
-		if (width_ == getDesktopWidth() && height_ == getDesktopHeight()) {
-			flag = SDL_WINDOW_FULLSCREEN_DESKTOP;
-		} else {
-			flag = SDL_WINDOW_FULLSCREEN;
+	SDL_SetWindowFullscreen(impl->sdlWindow, f);
+	fullscreen_ = f;
+	if (!f && (SDL_GetWindowFlags(impl->sdlWindow) & SDL_WINDOW_RESIZABLE) == 0) {
+		// The window has been created in fullscreen mode (e.g. in Release builds) and would keep
+		// the desktop's size. Give it the size it would have gotten if it had been created
+		// windowed instead and make it resizable, like it is in that case:
+		SDL_SyncWindow(impl->sdlWindow); // resizing a fullscreen window has no effect
+		SDL_SetWindowResizable(impl->sdlWindow, true);
+		if (const auto screenSize = App::instance().getScreenSize()) {
+			const double scaleFactor = internal::getWindowedScaleFactor(*screenSize);
+			SDL_SetWindowSize(impl->sdlWindow,
+			                  static_cast<int>(std::lround(screenSize->x * scaleFactor)),
+			                  static_cast<int>(std::lround(screenSize->y * scaleFactor)));
+			SDL_SetWindowPosition(impl->sdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 		}
 	}
-	SDL_SetWindowFullscreen(impl->sdlWindow, flag);
-	fullscreen_ = f;
+}
+
+namespace {
+SDL_TextInputType toSdl(const TextInputType type) {
+	switch (type) {
+	case TextInputType::Password:
+		return SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN;
+	case TextInputType::Number:
+		return SDL_TEXTINPUT_TYPE_NUMBER;
+	case TextInputType::Email:
+		return SDL_TEXTINPUT_TYPE_TEXT_EMAIL;
+	case TextInputType::Text:
+		break;
+	}
+	return SDL_TEXTINPUT_TYPE_TEXT;
+}
+} // namespace
+
+void Window::startTextInputSession(const TextInputType type) {
+	const SDL_PropertiesID props = SDL_CreateProperties();
+	SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER, toSdl(type));
+	SDL_StartTextInputWithProperties(impl->sdlWindow, props);
+	SDL_DestroyProperties(props);
+}
+
+void Window::stopTextInputSession() {
+	SDL_StopTextInput(impl->sdlWindow);
+}
+
+void Window::setTextInputArea(const Rect area, const double cursor) {
+	// area and cursor are in JNGL Screen coordinates, while SDL expects window coordinates: (0, 0)
+	// at the top left of the window and not scaled by the display's pixel density. So this is the
+	// inverse of what getMouseX()/getMouseY() do to SDL's coordinates.
+	const auto toWindowX = [this](const double v) {
+		return v * getScaleFactor() * actualCanvasWidth / canvasWidth / impl->hidpiScaleFactor;
+	};
+	const auto toWindowY = [this](const double v) {
+		return v * getScaleFactor() * actualCanvasHeight / canvasHeight / impl->hidpiScaleFactor;
+	};
+	const double letterboxX = (actualWidth - actualCanvasWidth) / 2. / impl->hidpiScaleFactor;
+	const double letterboxY = (actualHeight - actualCanvasHeight) / 2. / impl->hidpiScaleFactor;
+	const SDL_Rect rect{
+		.x = jngl::round(toWindowX(area.pos.x + getScreenWidth() / 2) + letterboxX),
+		.y = jngl::round(toWindowY(area.pos.y + getScreenHeight() / 2) + letterboxY),
+		.w = jngl::round(toWindowX(area.size.x)),
+		.h = jngl::round(toWindowY(area.size.y)),
+	};
+	SDL_SetTextInputArea(impl->sdlWindow, &rect, jngl::round(toWindowX(cursor)));
 }
 
 int Window::getMouseX() const {
 	if (relativeMouseMode) {
-		return mousex_ * impl->hidpiScaleFactor;
+		return static_cast<int>(static_cast<float>(mousex_) * impl->hidpiScaleFactor);
 	}
-	return std::lround(
-	    (mousex_ * impl->hidpiScaleFactor - (impl->actualWidth - impl->actualCanvasWidth) / 2) *
-	    (float(canvasWidth) / impl->actualCanvasWidth));
+	return jngl::round((static_cast<float>(mousex_) * impl->hidpiScaleFactor -
+	                    static_cast<float>(actualWidth - actualCanvasWidth) / 2) *
+	                   (static_cast<float>(canvasWidth) / static_cast<float>(actualCanvasWidth)));
 }
 
 int Window::getMouseY() const {
 	if (relativeMouseMode) {
-		return mousey_ * impl->hidpiScaleFactor;
+		return static_cast<int>(static_cast<float>(mousey_) * impl->hidpiScaleFactor);
 	}
-	return std::lround(
-	    (mousey_ * impl->hidpiScaleFactor - (impl->actualHeight - impl->actualCanvasHeight) / 2) *
-	    (float(canvasHeight) / impl->actualCanvasHeight));
+	return jngl::round((static_cast<float>(mousey_) * impl->hidpiScaleFactor -
+	                    static_cast<float>(actualHeight - actualCanvasHeight) / 2) *
+	                   (static_cast<float>(canvasHeight) / static_cast<float>(actualCanvasHeight)));
 }
 
 void setCursor(Cursor type) {
-	SDL_SystemCursor sdlType = SDL_SYSTEM_CURSOR_ARROW;
 	switch (type) {
 	case Cursor::ARROW:
-		sdlType = SDL_SYSTEM_CURSOR_ARROW;
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_DEFAULT;
 		break;
 	case Cursor::I:
-		sdlType = SDL_SYSTEM_CURSOR_IBEAM;
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_TEXT;
 		break;
+	case Cursor::CROSSHAIR:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_CROSSHAIR;
+		break;
+#if SDL_VERSION_ATLEAST(3, 5, 0)
+	case Cursor::GRAB:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_GRAB;
+		break;
+	case Cursor::GRABBING:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_GRABBING;
+		break;
+#else
+	// Older versions of SDL don't have these, the closest are a pointing hand and a four pointed
+	// arrow
+	case Cursor::GRAB:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_POINTER;
+		break;
+	case Cursor::GRABBING:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_MOVE;
+		break;
+	case Cursor::POINTER:
+		pWindow->impl->cursor = SDL_SYSTEM_CURSOR_POINTER;
+		break;
+#endif
 	};
-	static SDL_Cursor* cursor = nullptr;
-	if (cursor) {
-		SDL_FreeCursor(cursor);
-	}
-	cursor = SDL_CreateSystemCursor(sdlType);
-	SDL_SetCursor(cursor);
 }
 
-void errorMessage(const std::string &text) {
+void errorMessage(const std::string& text) {
 	SDL_Window* sdlWindow = nullptr;
 	bool old;
 	Window* window = pWindow.get();
@@ -551,16 +743,6 @@ void errorMessage(const std::string &text) {
 	if (window) {
 		window->SetMouseVisible(old);
 	}
-}
-
-float Window::getResizedWindowScalingX() const {
-	return static_cast<float>(static_cast<double>(impl->actualWidth) / impl->actualCanvasWidth *
-	                          canvasWidth / width_);
-}
-
-float Window::getResizedWindowScalingY() const {
-	return static_cast<float>(static_cast<double>(impl->actualHeight) / impl->actualCanvasHeight *
-	                          canvasHeight / height_);
 }
 
 } // namespace jngl

@@ -1,16 +1,17 @@
-// Copyright 2012-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2012-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
-
 #include "shapes.hpp"
 
-#include "../main.hpp"
-#include "../opengl.hpp"
+#include "../Renderer.hpp"
 #include "../spriteimpl.hpp"
 #include "Alpha.hpp"
 #include "matrix.hpp"
-#include "screen.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <numbers>
 #include <stack>
 
 namespace jngl {
@@ -62,36 +63,37 @@ void drawEllipse(const Vec2 position, const float width, const float height,
 	drawEllipse(modelview().translate(position), width, height, startAngle);
 }
 
-void drawEllipse(Mat3 modelview, float width, float height, float startAngle) {
-	glBindVertexArray(opengl::vaoStream);
-	auto tmp = useSimpleShaderProgram(
-	    modelview.scale(static_cast<float>(getScaleFactor()), static_cast<float>(getScaleFactor())),
-	    gShapeColor);
+void drawEllipse(const Mat3& modelview, float width, float height, float startAngle) {
+	drawEllipse(modelview, width, height, startAngle, gShapeColor);
+}
+
+void drawEllipse(const Mat3& modelview, float width, float height, float startAngle, Rgba color) {
 	std::vector<float> vertexes;
 	vertexes.push_back(0.f);
 	vertexes.push_back(0.f);
-	for (float t = startAngle; t < 2.f * M_PI; t += 0.1f) {
+	for (float t = startAngle; t < 2.f * std::numbers::pi; t += 0.1f) {
 		vertexes.push_back(width * std::sin(t));
 		vertexes.push_back(-height * std::cos(t));
 	}
 	vertexes.push_back(0.f);
 	vertexes.push_back(-height);
-	glBindBuffer(GL_ARRAY_BUFFER, opengl::vboStream); // VAO does NOT save the VBO binding
-	glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertexes.size() * sizeof(float)),
-	             vertexes.data(), GL_STREAM_DRAW);
-	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(vertexes.size() / 2));
+	drawColored(PrimitiveType::TriangleFan, vertexes.data(), vertexes.size() / 2,
+	                          modelview, color);
 }
 
 void drawCircle(const Vec2 position, const float radius, const float startAngle) {
 	drawEllipse(modelview().translate(position), radius, radius, startAngle);
 }
 
-void drawCircle(Mat3 modelview, const float radius, const float startAngle) {
+void drawCircle(const Mat3& modelview, const float radius, const float startAngle) {
 	drawEllipse(modelview, radius, radius, startAngle);
 }
 
-void drawCircle(Mat3 modelview, const float radius) {
+void drawCircle(const Mat3& modelview, const float radius, const float startAngle, Rgba color) {
+	drawEllipse(modelview, radius, radius, startAngle, color);
+}
+
+void drawCircle(const Mat3& modelview, const float radius) {
 	drawCircle(modelview, radius, gShapeColor);
 }
 
@@ -99,11 +101,7 @@ void drawCircle(Mat3 modelview, const float radius, const Rgba color) {
 	drawCircle(modelview.scale(radius), color);
 }
 
-void drawCircle(Mat3 modelview, const Rgba color) {
-	glBindVertexArray(opengl::vaoStream);
-	auto tmp = useSimpleShaderProgram(
-	    modelview.scale(static_cast<float>(getScaleFactor()), static_cast<float>(getScaleFactor())),
-	    color);
+void drawCircle(const Mat3& modelview, const Rgba color) {
 	// clang-format off
 	const static float vertexes[] = {
 		1.f, 0.f, 0.9951847f, 0.09801714f, 0.9807853f, 0.1950903f, 0.9569403f, 0.2902847f,
@@ -127,11 +125,74 @@ void drawCircle(Mat3 modelview, const Rgba color) {
 		-0.09801714f
 	};
 	// clang-format on
-	glBindBuffer(GL_ARRAY_BUFFER, opengl::vboStream); // VAO does NOT save the VBO binding
-	glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(sizeof(vertexes)), vertexes,
-	             GL_STREAM_DRAW);
-	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(sizeof(vertexes) / sizeof(float) / 2));
+	drawColored(PrimitiveType::TriangleFan, vertexes,
+	                          sizeof(vertexes) / sizeof(float) / 2, modelview, color);
+}
+
+namespace {
+
+/// The outline of a rectangle \a half across either way from (0, 0), centred on its edges: its left
+/// and right sides \a widthX wide, its top and bottom ones \a widthY high. In one go, so that each
+/// corner's only covered once, rather than twice where two sides would overlap, and that it's as
+/// see-through as the rest with a \a color that is, and isn't missing its outer corners either.
+void drawFrame(const Mat3& modelview, const Vec2 half, const double widthX, const double widthY,
+               const Rgba color) {
+	const auto outerX = static_cast<float>(std::abs(half.x) + widthX / 2);
+	const auto outerY = static_cast<float>(std::abs(half.y) + widthY / 2);
+	// Down to nothing, i.e. a filled rectangle, if the sides are wider than it
+	const auto innerX = static_cast<float>(std::max(0., std::abs(half.x) - widthX / 2));
+	const auto innerY = static_cast<float>(std::max(0., std::abs(half.y) - widthY / 2));
+	// Triangle strip: alternating outer/inner corners, round and back to the first
+	const std::array vertexes{
+		-outerX, -outerY, -innerX, -innerY, outerX,  -outerY, innerX,  -innerY, outerX,  outerY,
+		innerX,  innerY,  -outerX, outerY,  -innerX, innerY,  -outerX, -outerY, -innerX, -innerY,
+	};
+	drawColored(PrimitiveType::TriangleStrip, vertexes.data(), vertexes.size() / 2,
+	                          modelview, color);
+}
+
+} // namespace
+
+void drawRectOutline(const Mat3 modelview, const Vec2 size, const float lineWidth,
+                     const Rgba color) {
+	if (lineWidth <= 0.f) {
+		return;
+	}
+	drawFrame(modelview, size / 2., lineWidth, lineWidth, color);
+}
+
+void drawSquareOutline(const Mat3 modelview, const float lineWidth, const Rgba color) {
+	if (lineWidth <= 0.f) {
+		return;
+	}
+	// As wide on the screen however it's scaled, see shapes.hpp
+	drawFrame(modelview, { .5, .5 }, lineWidth / modelview.data[0], lineWidth / modelview.data[4],
+	          color);
+}
+
+void drawCircleOutline(const Mat3& modelview, const float radius, const float lineWidth,
+                       const Rgba color) {
+	if (lineWidth <= 0.f) {
+		return;
+	}
+	constexpr int segments = 64;
+	const float innerRadius = std::max(0.f, radius - lineWidth / 2);
+	const float outerRadius = radius + lineWidth / 2;
+
+	// Triangle strip: alternating outer/inner vertices
+	std::array<float, static_cast<size_t>((segments + 1) * 4)> vertexes{};
+	for (int i = 0; i <= segments; ++i) {
+		const float t = 2.f * std::numbers::pi_v<float> * static_cast<float>(i) / segments;
+		const float x = std::sin(t);
+		const float y = -std::cos(t);
+		vertexes[i * 4 + 0] = outerRadius * x;
+		vertexes[i * 4 + 1] = outerRadius * y;
+		vertexes[i * 4 + 2] = innerRadius * x;
+		vertexes[i * 4 + 3] = innerRadius * y;
+	}
+
+	drawColored(PrimitiveType::TriangleStrip, vertexes.data(), vertexes.size() / 2,
+	                          modelview, color);
 }
 
 } // namespace jngl

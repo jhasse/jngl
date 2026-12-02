@@ -1,67 +1,230 @@
-// Copyright 2011-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2011-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "FrameBuffer.hpp"
 
+#include "../App.hpp"
+#include "../log.hpp"
 #include "../main.hpp"
 #include "../spriteimpl.hpp"
-#include "../texture.hpp"
+#include "../window.hpp"
 #include "../windowptr.hpp"
 #include "ScaleablePixels.hpp"
 #include "matrix.hpp"
 #include "screen.hpp"
 
+#ifdef JNGL_GPU_BACKEND
+#include "../GpuBackend.hpp"
+#include "../opengl.hpp"
+#include "Rgba.hpp"
+#else
+#include "../ShaderCache.hpp"
+#include "../texture.hpp"
+#endif
+
+#include <algorithm>
+#include <array>
+#include <optional>
+
 namespace jngl {
 
-struct FrameBuffer::Impl {
-	Impl(int width, int height)
-	: width(width), height(height),
-	  texture(static_cast<float>(width), static_cast<float>(height), width, height, nullptr),
-	  letterboxing(glIsEnabled(GL_SCISSOR_TEST)) {
+namespace {
+
+struct Active {
+	std::function<void()> activate;
+	int width;
+	int height;
+};
+
+/// If this is not empty, there's a FrameBuffer in use: the top, with the function that activated
+/// it
+std::stack<Active> activateStack;
+
+#ifdef JNGL_GPU_BACKEND
+/// Draws the framebuffer \a fb's image as a textured quad transformed by \a modelview. The quad is
+/// (0, 0)-(width, height) in screen pixels with (0, 0)-(1, 1) texture coordinates, matching what
+/// jngl::Texture builds.
+void drawFramebuffer(GpuFramebuffer& fb, const Mat3& modelview, Rgba color,
+                     const std::optional<TextureFilter> filter = std::nullopt) {
+	const auto w = static_cast<float>(fb.width / getScaleFactor());
+	const auto h = static_cast<float>(fb.height / getScaleFactor());
+	const std::array<float, 16> vertexes = {
+		0.f, 0.f, 0.f, 0.f, // x, y, u, v
+		0.f, h,   0.f, 1.f, //
+		w,   h,   1.f, 1.f, //
+		w,   0.f, 1.f, 0.f, //
+	};
+	const auto& texture = filter ? gpuRenderer().framebufferTexture(fb, *filter) : fb.color;
+	gpuRenderer().drawSprite(texture, vertexes.data(), 4, PrimitiveType::TriangleFan, modelview,
+	                         color);
+}
+#endif
+
+} // namespace
+
+optional<std::array<int, 2>> activeFrameBufferSize() {
+	if (activateStack.empty()) {
+		return std::nullopt;
 	}
+	return std::array{ activateStack.top().width, activateStack.top().height };
+}
+
+void applyBlendMode() {
+#ifdef JNGL_GPU_BACKEND
+	using SpriteBlend = GpuRenderer::SpriteBlend;
+	if (gBlendMode) {
+		switch (*gBlendMode) {
+		case BlendMode::Composite:
+			gpuRenderer().setSpriteBlend(SpriteBlend::Composite);
+			break;
+		case BlendMode::Premultiplied:
+			gpuRenderer().setSpriteBlend(SpriteBlend::Premultiplied);
+			break;
+		case BlendMode::Additive:
+			gpuRenderer().setSpriteBlend(SpriteBlend::Additive);
+			break;
+		case BlendMode::PremultipliedAdditive:
+			gpuRenderer().setSpriteBlend(SpriteBlend::PremultipliedAdditive);
+			break;
+		case BlendMode::Multiply:
+			gpuRenderer().setSpriteBlend(SpriteBlend::Multiply);
+			break;
+		case BlendMode::Screen:
+			gpuRenderer().setSpriteBlend(SpriteBlend::Screen);
+			break;
+		}
+	} else {
+		// Alpha adds up in a FrameBuffer, like on OpenGL below
+		gpuRenderer().setSpriteBlend(activateStack.empty() ? SpriteBlend::Composite
+		                                                   : SpriteBlend::AddAlpha);
+	}
+#else
+	if (gBlendMode) {
+		switch (*gBlendMode) {
+		case BlendMode::Composite:
+			glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+			                    GL_ONE_MINUS_SRC_ALPHA);
+			break;
+		case BlendMode::Premultiplied:
+			glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+			break;
+		case BlendMode::Additive:
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+			break;
+		case BlendMode::PremultipliedAdditive:
+			glBlendFunc(GL_ONE, GL_ONE);
+			break;
+		case BlendMode::Multiply:
+			glBlendFunc(GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA);
+			break;
+		case BlendMode::Screen:
+			glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
+			break;
+		}
+	} else if (activateStack.empty()) {
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	} else {
+		// Alpha adds up, so that what's drawn into the FrameBuffer is as opaque as the most opaque
+		// of it when it's drawn again
+		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
+	}
+#endif
+}
+
+struct FrameBuffer::Impl {
+#ifdef JNGL_GPU_BACKEND
+	Impl(int width, int height, bool /*hdr*/) : width(width), height(height) {
+	}
+#else
+	Impl(int width, int height, bool hdr)
+	: width(width), height(height),
+	  texture(static_cast<float>(width), static_cast<float>(height), width, height, nullptr,
+	          GL_RGBA, nullptr, hdr ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE) {
+	}
+#endif
 	Impl(const Impl&) = delete;
 	Impl& operator=(const Impl&) = delete;
 	Impl(Impl&&) = delete;
 	Impl& operator=(Impl&&) = delete;
 
 	~Impl() {
+#ifdef JNGL_GPU_BACKEND
+		if (gpuFramebuffer) {
+			if (auto* renderer = gpuRendererIfExists()) {
+				renderer->destroyFramebuffer(*gpuFramebuffer);
+			}
+		}
+#else
 		if (pWindow) { // Don't bother deleting OpenGL objects when the OpenGL context has already
 			           // been destroyed
 			glDeleteFramebuffers(1, &fbo);
 			glDeleteRenderbuffers(1, &buffer);
+			if (samples > 0) {
+				glDeleteFramebuffers(1, &multisampledFbo);
+				glDeleteRenderbuffers(1, &multisampledBuffer);
+			}
 		}
+#endif
 	}
 
-	GLuint fbo = 0;
-	GLuint buffer = 0;
+#ifndef JNGL_GPU_BACKEND
+	/// What's drawn into while it's in use: multisampledFbo if it has samples, otherwise fbo
+	GLuint drawnFbo() const {
+		return samples > 0 ? multisampledFbo : fbo;
+	}
+
+	/// Resolves multisampledFbo's samples into fbo's texture, all of it, if it has any
+	void resolve() const {
+		if (samples == 0) {
+			return;
+		}
+		const bool scissorTest = glIsEnabled(GL_SCISSOR_TEST);
+		glDisable(GL_SCISSOR_TEST);
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, multisampledFbo);
+		glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+		glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
+		                  GL_NEAREST);
+		if (scissorTest) {
+			glEnable(GL_SCISSOR_TEST);
+		}
+	}
+#endif
+
 	const int width;
 	const int height;
+#ifdef JNGL_GPU_BACKEND
+	std::unique_ptr<GpuFramebuffer> gpuFramebuffer;
+#else
+	GLuint fbo = 0;
+	GLuint buffer = 0;
+	/// How many samples per pixel are drawn into multisampledBuffer, or 0 for none of those
+	int samples = 0;
+	GLuint multisampledFbo = 0;
+	GLuint multisampledBuffer = 0;
 	Texture texture;
-	bool letterboxing;
-	GLuint systemFbo = 0;
-	GLuint systemBuffer = 0;
 #if !defined(GL_VIEWPORT_BIT) || defined(__APPLE__)
 	GLint viewport[4]{};
 #endif
+#endif
 
-	/// If this is not empty, there's a FrameBuffer in use and this was the function that activated
-	/// it.
-	static std::stack<std::function<void()>> activate;
+	/// The projection matrix of the window, saved when the outermost FrameBuffer gets activated.
+	/// FrameBuffers used inside of it scale this one instead of their outer FrameBuffer's.
+	static Mat4 screenProjection;
 };
 
-std::stack<std::function<void()>> FrameBuffer::Impl::activate;
+Mat4 FrameBuffer::Impl::screenProjection;
 
-FrameBuffer::FrameBuffer(const Pixels width, const Pixels height)
-: impl(std::make_unique<Impl>(static_cast<int>(width), static_cast<int>(height))) {
-	GLint tmp;
-	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &tmp);
-	impl->systemFbo = tmp;
-	glGetIntegerv(GL_RENDERBUFFER_BINDING, &tmp);
-	impl->systemBuffer = tmp;
-
+FrameBuffer::FrameBuffer(const Pixels width, const Pixels height, const bool hdr,
+                         const bool antiAliased)
+: impl(std::make_unique<Impl>(static_cast<int>(width), static_cast<int>(height), hdr)) {
+#ifdef JNGL_GPU_BACKEND
+	// createFramebuffer already clears the image to transparent.
+	impl->gpuFramebuffer =
+	    gpuRenderer().createFramebuffer(impl->width, impl->height, antiAliased, hdr);
+#else
 	glGenRenderbuffers(1, &impl->buffer);
 	glBindRenderbuffer(GL_RENDERBUFFER, impl->buffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, static_cast<int>(width),
+	glRenderbufferStorage(GL_RENDERBUFFER, hdr ? GL_RGBA16F : GL_RGBA8, static_cast<int>(width),
 	                      static_cast<int>(height));
 
 	glGenFramebuffers(1, &impl->fbo);
@@ -73,27 +236,64 @@ FrameBuffer::FrameBuffer(const Pixels width, const Pixels height)
 
 	assert(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
 
-	if (impl->letterboxing) {
-		glDisable(GL_SCISSOR_TEST);
-	}
+	// All of it, whatever's clipped on the window by its letterboxing or a jngl::scissor()
+	const bool scissorTest = glIsEnabled(GL_SCISSOR_TEST);
+	glDisable(GL_SCISSOR_TEST);
 	glClearColor(1, 1, 1, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
+
+	// Always multisampled if it's to be anti-aliased, as jngl::setAntiAliasing() can change at any
+	// time, and rather than when it's used, it's whether GL_MULTISAMPLE is enabled while drawing
+	// that decides it, as on the window
+	if (antiAliased && pWindow->isMultisampleSupported()) {
+		GLint maxSamples = 0;
+		glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+		impl->samples = std::min(Window::MULTISAMPLE_SAMPLES, static_cast<int>(maxSamples));
+	}
+	if (impl->samples > 0) {
+		glGenRenderbuffers(1, &impl->multisampledBuffer);
+		glBindRenderbuffer(GL_RENDERBUFFER, impl->multisampledBuffer);
+		glRenderbufferStorageMultisample(GL_RENDERBUFFER, impl->samples,
+		                                 hdr ? GL_RGBA16F : GL_RGBA8, static_cast<int>(width),
+		                                 static_cast<int>(height));
+		glGenFramebuffers(1, &impl->multisampledFbo);
+		glBindFramebuffer(GL_FRAMEBUFFER, impl->multisampledFbo);
+		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+		                          impl->multisampledBuffer);
+		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+			glClear(GL_COLOR_BUFFER_BIT); // like the texture
+		} else {
+			internal::warn("Multisampled FrameBuffer not supported, drawing without it.");
+			glDeleteFramebuffers(1, &impl->multisampledFbo);
+			glDeleteRenderbuffers(1, &impl->multisampledBuffer);
+			impl->samples = 0;
+		}
+	}
+
 	clearBackgroundColor();
-	if (impl->letterboxing) {
+	if (scissorTest) {
 		glEnable(GL_SCISSOR_TEST);
 	}
 
-	glBindFramebuffer(GL_FRAMEBUFFER, impl->systemFbo);
-	glBindRenderbuffer(GL_RENDERBUFFER, impl->systemBuffer);
+	if (activateStack.empty()) {
+		pWindow->bindSystemFramebufferAndRenderbuffer();
+	} else {
+		activateStack.top().activate(); // back to the FrameBuffer that's in use
+	}
+#endif
 }
 
-FrameBuffer::FrameBuffer(ScaleablePixels width, ScaleablePixels height)
-: FrameBuffer(static_cast<Pixels>(width), static_cast<Pixels>(height)) {
+FrameBuffer::FrameBuffer(ScaleablePixels width, ScaleablePixels height, const bool hdr,
+                         const bool antiAliased)
+: FrameBuffer(static_cast<Pixels>(width), static_cast<Pixels>(height), hdr, antiAliased) {
 }
 
-FrameBuffer::FrameBuffer(std::array<Pixels, 2> size) : FrameBuffer(size[0], size[1]) {
+FrameBuffer::FrameBuffer(std::array<Pixels, 2> size, const bool hdr, const bool antiAliased)
+: FrameBuffer(size[0], size[1], hdr, antiAliased) {
 }
 
+FrameBuffer::FrameBuffer(FrameBuffer&&) noexcept = default;
+FrameBuffer& FrameBuffer::operator=(FrameBuffer&&) noexcept = default;
 FrameBuffer::~FrameBuffer() = default;
 
 void FrameBuffer::draw(const double x, const double y) const {
@@ -105,21 +305,74 @@ void FrameBuffer::draw(const Vec2 position, const ShaderProgram* const shaderPro
 	jngl::translate(position);
 	opengl::scale(1, -1);
 	jngl::translate(0, -impl->height / getScaleFactor());
-	auto context = shaderProgram ? shaderProgram->use() : Texture::textureShaderProgram->use();
+#ifdef JNGL_GPU_BACKEND
+	if (shaderProgram) {
+		const auto context = shaderProgram->use();
+		drawFramebuffer(*impl->gpuFramebuffer, opengl::modelview, gSpriteColor);
+	} else {
+		drawFramebuffer(*impl->gpuFramebuffer, opengl::modelview, gSpriteColor);
+	}
+#else
+	auto context =
+	    shaderProgram ? shaderProgram->use() : ShaderCache::handle().textureShaderProgram->use();
 	if (shaderProgram) {
 		glUniformMatrix3fv(shaderProgram->getUniformLocation("modelview"), 1, GL_FALSE,
 		                   opengl::modelview.data);
 	} else {
-		glUniform4f(Texture::shaderSpriteColorUniform, gSpriteColor.getRed(),
-		            gSpriteColor.getGreen(), gSpriteColor.getBlue(), gSpriteColor.getAlpha());
-		glUniformMatrix3fv(Texture::modelviewUniform, 1, GL_FALSE, opengl::modelview.data);
+		ShaderCache::handle().setTextureColorUniforms(gSpriteColor);
+		glUniformMatrix3fv(ShaderCache::handle().modelviewUniform, 1, GL_FALSE,
+		                   opengl::modelview.data);
 	}
 	impl->texture.draw();
+#endif
 	popMatrix();
 }
 
 void FrameBuffer::draw(Mat3 modelview, const ShaderProgram* const shaderProgram) const {
-	auto context = shaderProgram ? shaderProgram->use() : Texture::textureShaderProgram->use();
+	modelview.scale(1, -1).translate(
+	    { -impl->width / getScaleFactor() / 2, -impl->height / getScaleFactor() / 2 });
+#ifdef JNGL_GPU_BACKEND
+	if (shaderProgram) {
+		const auto context = shaderProgram->use();
+		drawFramebuffer(*impl->gpuFramebuffer, modelview, gSpriteColor);
+	} else {
+		drawFramebuffer(*impl->gpuFramebuffer, modelview, gSpriteColor);
+	}
+#else
+	auto context =
+	    shaderProgram ? shaderProgram->use() : ShaderCache::handle().textureShaderProgram->use();
+	if (shaderProgram) {
+		glUniformMatrix3fv(shaderProgram->getUniformLocation("modelview"), 1, GL_FALSE,
+		                   modelview.data);
+	} else {
+		ShaderCache::handle().setTextureColorUniforms(gSpriteColor);
+		glUniformMatrix3fv(ShaderCache::handle().modelviewUniform, 1, GL_FALSE, modelview.data);
+	}
+	impl->texture.draw();
+#endif
+}
+
+void FrameBuffer::draw(Mat3 modelview, const TextureFilter textureFilter,
+                       const ShaderProgram* const shaderProgram) const {
+#ifdef JNGL_GPU_BACKEND
+	modelview.scale(1, -1).translate(
+	    { -impl->width / getScaleFactor() / 2, -impl->height / getScaleFactor() / 2 });
+	if (shaderProgram) {
+		const auto context = shaderProgram->use();
+		drawFramebuffer(*impl->gpuFramebuffer, modelview, gSpriteColor, textureFilter);
+	} else {
+		drawFramebuffer(*impl->gpuFramebuffer, modelview, gSpriteColor, textureFilter);
+	}
+#else
+	impl->texture.bind();
+	int oldFilter;
+	glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &oldFilter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+	                textureFilter == TextureFilter::NearestNeighbor ? GL_NEAREST : GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+	                textureFilter == TextureFilter::NearestNeighbor ? GL_NEAREST : GL_LINEAR);
+	auto context =
+	    shaderProgram ? shaderProgram->use() : ShaderCache::handle().textureShaderProgram->use();
 	if (shaderProgram) {
 		glUniformMatrix3fv(shaderProgram->getUniformLocation("modelview"), 1, GL_FALSE,
 		                   modelview.scale(1, -1)
@@ -127,32 +380,84 @@ void FrameBuffer::draw(Mat3 modelview, const ShaderProgram* const shaderProgram)
 		                                    -impl->height / getScaleFactor() / 2 })
 		                       .data);
 	} else {
-		glUniform4f(Texture::shaderSpriteColorUniform, gSpriteColor.getRed(),
-		            gSpriteColor.getGreen(), gSpriteColor.getBlue(), gSpriteColor.getAlpha());
-		glUniformMatrix3fv(Texture::modelviewUniform, 1, GL_FALSE,
+		ShaderCache::handle().setTextureColorUniforms(gSpriteColor);
+		glUniformMatrix3fv(ShaderCache::handle().modelviewUniform, 1, GL_FALSE,
 		                   modelview.scale(1, -1)
 		                       .translate({ -impl->width / getScaleFactor() / 2,
 		                                    -impl->height / getScaleFactor() / 2 })
 		                       .data);
 	}
-	impl->texture.draw();
+	glDrawArrays(GL_TRIANGLE_FAN, 0,
+	             4); // no need to bind again, that's why we don't call impl->texture.draw() here
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, oldFilter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, oldFilter);
+#endif
+}
+
+void FrameBuffer::drawMesh(const Mat3& modelview, const std::vector<Vertex>& vertexes,
+                           const ShaderProgram* const shaderProgram) const {
+	drawMesh(modelview, vertexes, gSpriteColor, shaderProgram);
+}
+
+void FrameBuffer::drawMesh(const Mat3& modelview, const std::vector<Vertex>& vertexes,
+                           const Rgba color, const ShaderProgram* const shaderProgram) const {
+	if (vertexes.empty()) {
+		return;
+	}
+#ifdef JNGL_GPU_BACKEND
+	std::optional<ShaderProgram::Context> context;
+	if (shaderProgram) {
+		context.emplace(shaderProgram->use());
+	}
+	// jngl::Vertex is a tightly packed { x, y, u, v }, matching what drawSprite expects.
+	gpuRenderer().drawSprite(impl->gpuFramebuffer->color,
+	                         reinterpret_cast<const float*>(vertexes.data()), vertexes.size(),
+	                         PrimitiveType::Triangles, modelview, color);
+#else
+	auto context =
+	    shaderProgram ? shaderProgram->use() : ShaderCache::handle().textureShaderProgram->use();
+	if (shaderProgram) {
+		glUniformMatrix3fv(shaderProgram->getUniformLocation("modelview"), 1, GL_FALSE,
+		                   modelview.data);
+	} else {
+		ShaderCache::handle().setTextureColorUniforms(color);
+		glUniformMatrix3fv(ShaderCache::handle().modelviewUniform, 1, GL_FALSE, modelview.data);
+	}
+	impl->texture.drawMesh(vertexes);
+#endif
 }
 
 void FrameBuffer::drawMesh(const std::vector<Vertex>& vertexes,
                            const ShaderProgram* const shaderProgram) const {
+#ifdef JNGL_GPU_BACKEND
+	if (!vertexes.empty()) {
+		// jngl::Vertex is a tightly packed { x, y, u, v }, matching what drawSprite expects.
+		if (shaderProgram) {
+			const auto context = shaderProgram->use();
+			gpuRenderer().drawSprite(
+			    impl->gpuFramebuffer->color, reinterpret_cast<const float*>(vertexes.data()),
+			    vertexes.size(), PrimitiveType::Triangles, opengl::modelview, gSpriteColor);
+		} else {
+			gpuRenderer().drawSprite(
+			    impl->gpuFramebuffer->color, reinterpret_cast<const float*>(vertexes.data()),
+			    vertexes.size(), PrimitiveType::Triangles, opengl::modelview, gSpriteColor);
+		}
+	}
+#else
 	pushMatrix();
-	scale(getScaleFactor());
-	auto context = shaderProgram ? shaderProgram->use() : Texture::textureShaderProgram->use();
+	auto context =
+	    shaderProgram ? shaderProgram->use() : ShaderCache::handle().textureShaderProgram->use();
 	if (shaderProgram) {
 		glUniformMatrix3fv(shaderProgram->getUniformLocation("modelview"), 1, GL_FALSE,
 		                   opengl::modelview.data);
 	} else {
-		glUniform4f(Texture::shaderSpriteColorUniform, gSpriteColor.getRed(),
-		            gSpriteColor.getGreen(), gSpriteColor.getBlue(), gSpriteColor.getAlpha());
-		glUniformMatrix3fv(Texture::modelviewUniform, 1, GL_FALSE, opengl::modelview.data);
+		ShaderCache::handle().setTextureColorUniforms(gSpriteColor);
+		glUniformMatrix3fv(ShaderCache::handle().modelviewUniform, 1, GL_FALSE,
+		                   opengl::modelview.data);
 	}
 	impl->texture.drawMesh(vertexes);
 	popMatrix();
+#endif
 }
 
 FrameBuffer::Context::Context(std::function<void()> resetCallback)
@@ -178,81 +483,170 @@ FrameBuffer::Context::~Context() {
 
 void FrameBuffer::Context::clear() {
 	assert(resetCallback);
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().clearCurrentRenderTarget(Rgba(1, 1, 1, 0));
+#else
 	glClearColor(1, 1, 1, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
+#endif
 }
 
-void FrameBuffer::Context::clear(const Color color) {
+void FrameBuffer::Context::clear(const Rgb color) {
 	assert(resetCallback);
-	glClearColor(static_cast<float>(color.getRed()) / 255.f,
-	             static_cast<float>(color.getGreen()) / 255.f,
-	             static_cast<float>(color.getBlue()) / 255.f, 1);
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().clearCurrentRenderTarget(
+	    Rgba(color.getRed(), color.getGreen(), color.getBlue(), 1.f));
+#else
+	glClearColor(color.getRed(), color.getGreen(), color.getBlue(), 1);
 	glClear(GL_COLOR_BUFFER_BIT);
+#endif
+}
+
+void FrameBuffer::Context::clear(const Rgba color) {
+	assert(resetCallback);
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().clearCurrentRenderTarget(color);
+#else
+	glClearColor(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+	glClear(GL_COLOR_BUFFER_BIT);
+#endif
 }
 
 FrameBuffer::Context FrameBuffer::use() const {
+#ifdef JNGL_GPU_BACKEND
+	pushMatrix();
+	auto savedProjection = opengl::projection;
+	if (activateStack.empty()) {
+		Impl::screenProjection = opengl::projection;
+	} else {
+		opengl::projection = Impl::screenProjection;
+	}
+	const float sx = static_cast<float>(pWindow->getWidth()) / static_cast<float>(impl->width) *
+	                 pWindow->getResizedWindowScalingX();
+	const float sy = static_cast<float>(pWindow->getHeight()) / static_cast<float>(impl->height) *
+	                 pWindow->getResizedWindowScalingY();
+	for (int i = 0; i < 4; ++i) {
+		opengl::projection.data[i] *= sx;
+		opengl::projection.data[i + 4] *= sy;
+	}
+	gpuRenderer().setProjection(opengl::projection);
+	gpuRenderer().pushRenderTarget(*impl->gpuFramebuffer);
+	// The render target has already been pushed, which is all that switching takes on the GPU
+	// backends
+	auto activate = []() {
+		applyBlendMode();
+		applyScissor();
+	};
+	activateStack.emplace(Active{ std::move(activate), impl->width, impl->height });
+	activateStack.top().activate();
+	return Context([savedProjection]() {
+		activateStack.pop();
+		gpuRenderer().popRenderTarget();
+		popMatrix();
+		opengl::projection = savedProjection;
+		gpuRenderer().setProjection(opengl::projection);
+		applyBlendMode();
+		applyScissor();
+	});
+#else
 	auto activate = [this]() {
-		glBindFramebuffer(GL_FRAMEBUFFER, impl->fbo);
-		glBindRenderbuffer(GL_RENDERBUFFER, impl->buffer);
+		glBindFramebuffer(GL_FRAMEBUFFER, impl->drawnFbo());
+		glBindRenderbuffer(GL_RENDERBUFFER,
+		                   impl->samples > 0 ? impl->multisampledBuffer : impl->buffer);
 		glViewport(0, 0, impl->width, impl->height);
-		glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
-
-		// each time we active we have to check again, because the window might have been resized
-		if (!impl->letterboxing) {
-			impl->letterboxing = glIsEnabled(GL_SCISSOR_TEST);
-		}
-		if (impl->letterboxing) {
-			glDisable(GL_SCISSOR_TEST);
-		}
+		// This FrameBuffer's on activateStack by now: the window's letterboxing doesn't apply here,
+		// a jngl::scissor() does
+		applyBlendMode();
+		applyScissor();
 	};
 	pushMatrix();
-	reset();
-	opengl::scale(static_cast<float>(pWindow->getWidth()) / static_cast<float>(impl->width) *
-	                  pWindow->getResizedWindowScalingX(),
-	              static_cast<float>(pWindow->getHeight()) / static_cast<float>(impl->height) *
-	                  pWindow->getResizedWindowScalingY());
+	auto savedProjection = opengl::projection;
+	if (activateStack.empty()) {
+		Impl::screenProjection = opengl::projection;
+	} else {
+		// Scaling the outer FrameBuffer's projection again would only be right if its factors were
+		// 1, which isn't the case e.g. with letterboxing after the window has been resized
+		opengl::projection = Impl::screenProjection;
+	}
+	const float sx = static_cast<float>(pWindow->getWidth()) / static_cast<float>(impl->width) *
+	                 pWindow->getResizedWindowScalingX();
+	const float sy = static_cast<float>(pWindow->getHeight()) / static_cast<float>(impl->height) *
+	                 pWindow->getResizedWindowScalingY();
+	// Scale the projection matrix (right-multiply by diag(sx, sy, 1, 1)) so that drawing inside the
+	// framebuffer works with letterboxing. Unlike modifying the modelview, this isn't undone when
+	// the user calls jngl::reset() or uses jngl::Mat3().
+	opengl::projection.data[0] *= sx;
+	opengl::projection.data[1] *= sx;
+	opengl::projection.data[2] *= sx;
+	opengl::projection.data[3] *= sx;
+	opengl::projection.data[4] *= sy;
+	opengl::projection.data[5] *= sy;
+	opengl::projection.data[6] *= sy;
+	opengl::projection.data[7] *= sy;
+	App::instance().updateProjectionMatrix();
 #if defined(GL_VIEWPORT_BIT) && !defined(__APPLE__)
 	glPushAttrib(GL_VIEWPORT_BIT);
 #else
 	glGetIntegerv(GL_VIEWPORT, impl->viewport);
 #endif
-	activate();
-	impl->activate.emplace(std::move(activate));
-	return Context([this]() {
-		impl->activate.pop();
+	activateStack.emplace(Active{ std::move(activate), impl->width, impl->height });
+	activateStack.top().activate();
+	return Context([this, savedProjection]() {
+		impl->resolve(); // so that it's drawn as it's been drawn into
+		activateStack.pop();
 		popMatrix();
 #if defined(GL_VIEWPORT_BIT) && !defined(__APPLE__)
 		glPopAttrib();
 #else
 		glViewport(impl->viewport[0], impl->viewport[1], impl->viewport[2], impl->viewport[3]);
 #endif
-		if (!impl->activate.empty()) {
-			impl->activate.top()(); // Restore the FrameBuffer that was previously active
+		opengl::projection = savedProjection;
+		App::instance().updateProjectionMatrix();
+		if (!activateStack.empty()) {
+			activateStack.top().activate(); // Restore the FrameBuffer that was previously active
 			return;
 		}
-		if (impl->letterboxing) {
-			glEnable(GL_SCISSOR_TEST);
-		}
-		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		glBindFramebuffer(GL_FRAMEBUFFER, impl->systemFbo);
-		glBindRenderbuffer(GL_RENDERBUFFER, impl->systemBuffer);
+		applyBlendMode();
+		applyScissor(); // the window's letterboxing again, with a jngl::scissor() inside it
+		pWindow->bindSystemFramebufferAndRenderbuffer();
 		clearBackgroundColor();
 	});
+#endif
 }
 
 void FrameBuffer::clear() {
+#ifdef JNGL_GPU_BACKEND
+	gpuRenderer().clearCurrentRenderTarget(Rgba(1, 1, 1, 0));
+#else
 	glClearColor(1, 1, 1, 0);
 	glClear(GL_COLOR_BUFFER_BIT);
 	clearBackgroundColor();
+#endif
 }
 
 Vec2 FrameBuffer::getSize() const {
+#ifdef JNGL_GPU_BACKEND
+	return { impl->width / getScaleFactor(), impl->height / getScaleFactor() };
+#else
 	return { impl->texture.getPreciseWidth() / getScaleFactor(),
 		     impl->texture.getPreciseHeight() / getScaleFactor() };
+#endif
+}
+
+Pixels FrameBuffer::getPixelWidth() const {
+	return static_cast<Pixels>(impl->width);
+}
+
+Pixels FrameBuffer::getPixelHeight() const {
+	return static_cast<Pixels>(impl->height);
 }
 
 GLuint FrameBuffer::getTextureID() const {
+#ifdef JNGL_GPU_BACKEND
+	return 0; // no equivalent on the GPU backends
+#else
 	return impl->texture.getID();
+#endif
 }
 
 } // namespace jngl

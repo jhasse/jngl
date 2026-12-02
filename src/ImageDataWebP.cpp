@@ -1,11 +1,11 @@
-// Copyright 2021-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2021-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 #ifndef NOWEBP
 #include "ImageDataWebP.hpp"
 
 #include <cmath>
 #include <format>
-#include <future>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -22,11 +22,11 @@ ImageDataWebP::ImageDataWebP(std::string_view filename, FILE* file, double scale
 	}
 
 	std::vector<uint8_t> buf(filesize);
-	if (!fread(buf.data(), filesize, 1, file)) {
+	if (fread(buf.data(), filesize, 1, file) == 0u) {
 		throw std::runtime_error(std::format("Couldn't open WebP file. ({})", filename));
 	}
 
-	if (!WebPGetInfo(buf.data(), filesize, &imgWidth, &imgHeight)) {
+	if (WebPGetInfo(buf.data(), filesize, &imgWidth, &imgHeight) == 0) {
 		throw std::runtime_error(std::format("Invalid WebP file. ({})", filename));
 	}
 

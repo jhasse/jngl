@@ -1,8 +1,10 @@
-// Copyright 2007-2023 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2007-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "../jngl/ImageData.hpp"
 #include "../jngl/window.hpp"
+#include "../App.hpp"
+#include "../helper.hpp"
 #include "../log.hpp"
 #include "../main.hpp"
 #include "../windowptr.hpp"
@@ -32,16 +34,17 @@ void setProcessSettings() {
 
 class WindowImpl {
 public:
-	std::shared_ptr<std::remove_pointer<HGLRC>::type> pRenderingContext_;
-	std::shared_ptr<std::remove_pointer<HWND>::type> pWindowHandle_;
-	std::shared_ptr<std::remove_pointer<HDC>::type> pDeviceContext_;
+	std::shared_ptr<std::remove_pointer_t<HGLRC>> pRenderingContext_;
+	std::shared_ptr<std::remove_pointer_t<HWND>> pWindowHandle_;
+	std::shared_ptr<std::remove_pointer_t<HDC>> pDeviceContext_;
 	int arbMultisampleFormat_ = 0;
 	bool touchscreenActive = false;
 	int relativeX = 0;
 	int relativeY = 0;
 	std::function<void()> distinguishLeftRight;
-	Window* window;
+	Window* window = nullptr;
 	std::atomic_bool clearInputAfterFocusLoss{false};
+	bool cursorClipped = false;
 
 	static void ReleaseDC(HWND, HDC);
 	static void ReleaseRC(HGLRC);
@@ -67,6 +70,22 @@ public:
 			}
 			clearInputAfterFocusLoss = true;
 		}
+	}
+
+	/// Confines the cursor to the client area while the window is in the foreground, see
+	/// jngl::setMouseConfined. Called every frame as the window might have been moved or resized.
+	void updateCursorClip() {
+		HWND hwnd = pWindowHandle_.get();
+		const bool clip = window->mouseConfined && GetForegroundWindow() == hwnd;
+		if (clip) {
+			RECT rect;
+			GetClientRect(hwnd, &rect);
+			MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&rect), 2);
+			ClipCursor(&rect);
+		} else if (cursorClipped) {
+			ClipCursor(nullptr);
+		}
+		cursorClipped = clip;
 	}
 };
 
@@ -108,7 +127,7 @@ bool WindowImpl::InitMultisample(HINSTANCE, PIXELFORMATDESCRIPTOR) {
 		                  WGL_SAMPLE_BUFFERS_ARB,
 		                  GL_TRUE,
 		                  WGL_SAMPLES_ARB,
-		                  4, // Check For 4x Multisampling
+		                  Window::MULTISAMPLE_SAMPLES,
 		                  0,
 		                  0 };
 
@@ -142,9 +161,8 @@ static GLADapiproc gladGlGetProc(void* user, const char* name) {
 
 Window::Window(const std::string& title, const int width, const int height, const bool fullscreen,
                const std::pair<int, int> minAspectRatio, const std::pair<int, int> maxAspectRatio)
-: impl(std::make_unique<WindowImpl>()), fullscreen_(fullscreen), isMouseVisible_(true),
-  relativeMouseMode(false), anyKeyPressed_(false), width_(width), height_(height),
-  fontName_(GetFontFileByName("Arial")) {
+: fullscreen_(fullscreen), width_(width), height_(height), fontName_(GetFontFileByName("Arial")),
+  impl(std::make_unique<WindowImpl>()) {
 	impl->window = this;
 	impl->distinguishLeftRight = [this]() {
 		int codesToCheck[] = { GetKeyCode(jngl::key::ShiftL),   GetKeyCode(jngl::key::ShiftR),
@@ -168,13 +186,13 @@ Window::Window(const std::string& title, const int width, const int height, cons
 		DWORD dwStyle;
 		RECT WindowRect;
 		WindowRect.left = 0;
-		WindowRect.right = width_;
+		WindowRect.right = actualWidth;
 		WindowRect.top = 0;
-		WindowRect.bottom = height_;
+		WindowRect.bottom = actualHeight;
 
 		HINSTANCE hInstance = GetModuleHandle(nullptr);
 		wc.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
-		wc.lpfnWndProc = (WNDPROC)WndProc;
+		wc.lpfnWndProc = static_cast<WNDPROC>(WndProc);
 		wc.cbClsExtra = 0;
 		wc.cbWndExtra = 0;
 		wc.hInstance = hInstance;
@@ -220,8 +238,8 @@ Window::Window(const std::string& title, const int width, const int height, cons
 			DEVMODE devmode;
 			memset(&devmode, 0, sizeof(devmode));
 			devmode.dmSize = sizeof(devmode);
-			devmode.dmPelsWidth = width_;
-			devmode.dmPelsHeight = height_;
+			devmode.dmPelsWidth = actualWidth;
+			devmode.dmPelsHeight = actualHeight;
 			devmode.dmBitsPerPel = 32;
 			devmode.dmFields = DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT;
 
@@ -278,7 +296,7 @@ Window::Window(const std::string& title, const int width, const int height, cons
 		if (!pixelFormat) {
 			throw std::runtime_error("Can't find a suitable PixelFormat.");
 		}
-		if (!SetPixelFormat(impl->pDeviceContext_.get(), pixelFormat, &pfd)) {
+		if (!SetPixelFormat(impl->pDeviceContext_.get(), static_cast<int>(pixelFormat), &pfd)) {
 			throw std::runtime_error("Can't set the PixelFormat.");
 		}
 		impl->pRenderingContext_.reset(wglCreateContext(impl->pDeviceContext_.get()),
@@ -315,14 +333,13 @@ Window::Window(const std::string& title, const int width, const int height, cons
 
 		::ShowWindow(impl->pWindowHandle_.get(), SW_SHOWNORMAL);
 
-		if (!jngl::Init(width_, height_, canvasWidth, canvasHeight)) {
-			throw std::runtime_error("Initialization failed.");
-		}
+		initGl();
 	};
 	init(false);
 }
 
 Window::~Window() {
+	releaseResources();
 	if (fullscreen_) {
 		ChangeDisplaySettings(nullptr, 0);
 	}
@@ -408,14 +425,19 @@ void Window::UpdateInput() {
 			break;
 		case WM_SYSKEYDOWN:
 			internal::debug("WM_SYSKEYDOWN");
+			[[fallthrough]];
 		case WM_KEYDOWN:
 			keyDown_[msg.wParam] = true;
 			keyPressed_[msg.wParam] = true;
 			anyKeyPressed_ = true;
 			impl->distinguishLeftRight();
+			if (const auto type = keyTypeOf(static_cast<unsigned int>(msg.wParam))) {
+				addKeyPressed(*type); // one with a character comes as WM_CHAR, see below
+			}
 			break;
 		case WM_SYSKEYUP:
 			internal::debug("WM_SYSKEYUP");
+			[[fallthrough]];
 		case WM_KEYUP: {
 			keyDown_[msg.wParam] = false;
 			keyPressed_[msg.wParam] = false;
@@ -462,17 +484,22 @@ void Window::UpdateInput() {
 			characterDown_[character] = true;
 			characterPressed_[character] = true;
 			needToBeSetFalse_.push(&characterPressed_[character]);
+			if (isOneCharacter(character)) {
+				addKeyPressed(Key(character));
+			}
 			textInput += character;
+			internal::feedTextInput(character);
 		} break;
 		}
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
 	}
 	if (relativeMouseMode && !impl->touchscreenActive) {
-		SetMouse(width_ / 2, height_ / 2);
-		mousex_ -= width_ / 2;
-		mousey_ -= height_ / 2;
+		SetMouse(actualWidth / 2, actualHeight / 2);
+		mousex_ -= actualWidth / 2;
+		mousey_ -= actualHeight / 2;
 	}
+	impl->updateCursorClip();
 	if (impl->clearInputAfterFocusLoss) {
 		impl->clearInputAfterFocusLoss = false;
 		for (auto& it : keyDown_) {
@@ -636,7 +663,8 @@ int Window::getMouseX() const {
 		return mousex_ - impl->relativeX;
 	}
 	assert(impl->relativeX == 0);
-	return mousex_ - (width_ - canvasWidth) / 2;
+	const auto pos = toWindowCoordinates(static_cast<float>(mousex_), static_cast<float>(mousey_));
+	return static_cast<int>(std::lround(pos.x)) - (width_ - canvasWidth) / 2;
 }
 
 int Window::getMouseY() const {
@@ -644,7 +672,8 @@ int Window::getMouseY() const {
 		return mousey_ - impl->relativeY;
 	}
 	assert(impl->relativeY == 0);
-	return mousey_ - (height_ - canvasHeight) / 2;
+	const auto pos = toWindowCoordinates(static_cast<float>(mousex_), static_cast<float>(mousey_));
+	return static_cast<int>(std::lround(pos.y)) - (height_ - canvasHeight) / 2;
 }
 
 void Window::SetMouse(const int xposition, const int yposition) {
@@ -663,12 +692,21 @@ void Window::SetRelativeMouseMode(bool relative) {
 			impl->relativeX = mousex_;
 			impl->relativeY = mousey_;
 		} else {
-			SetMouse(width_ / 2, height_ / 2);
+			SetMouse(actualWidth / 2, actualHeight / 2);
 			impl->relativeX = impl->relativeY = mousex_ = mousey_ = 0;
 		}
 	} else {
 		impl->relativeX = impl->relativeY = 0;
 	}
+}
+
+void Window::setMouseConfined(const bool confined) {
+	mouseConfined = confined;
+	impl->updateCursorClip();
+}
+
+bool Window::hasFocus() const {
+	return GetForegroundWindow() == impl->pWindowHandle_.get();
 }
 
 void Window::SetIcon(const std::string& filename) {
@@ -728,12 +766,16 @@ void Window::setFullscreen(bool) {
 	throw std::runtime_error("Not implemented.");
 }
 
-float Window::getResizedWindowScalingX() const {
-	return 1.f;
+void Window::startTextInputSession(TextInputType) {
+	// WM_CHAR is delivered regardless of any explicit start/stop, so there's nothing to do here.
 }
 
-float Window::getResizedWindowScalingY() const {
-	return 1.f;
+void Window::stopTextInputSession() {
+	// See startTextInputSession
+}
+
+void Window::setTextInputArea(Rect, double) {
+	// TODO: reposition the IME candidate window, see ImmSetCandidateWindow
 }
 
 std::string getPreferredLanguage() {
@@ -756,7 +798,7 @@ std::string getPreferredLanguage() {
 }
 
 void openURL(const std::string& url) {
-	ShellExecute(0, 0, utf8ToUtf16(url).c_str(), 0, 0, SW_SHOW);
+	ShellExecute(nullptr, nullptr, utf8ToUtf16(url).c_str(), nullptr, nullptr, SW_SHOW);
 }
 
 void setCursor(Cursor) {}

@@ -1,21 +1,55 @@
-// Copyright 2019-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2019-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "Fixture.hpp"
 
-#include <boost/ut.hpp>
+#include "../main.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/reporters/catch_reporter_event_listener.hpp>
+#include <catch2/reporters/catch_reporter_registrars.hpp>
 #include <cmath>
 #include <jngl.hpp>
 #include <jngl/AppParameters.hpp>
+#include <ranges>
+
+namespace {
+
+/// Has every test load its images, sounds and fonts from JNGL_UNITTEST_DATA (see CMakeLists.txt),
+/// e.g. "jngl.webp", also those without a window. jngl::hideWindow() forgets the prefix again, so
+/// Fixture sets it, too.
+class DataPrefix : public Catch::EventListenerBase {
+public:
+	using EventListenerBase::EventListenerBase;
+
+	void testCaseStarting(const Catch::TestCaseInfo&) override {
+		jngl::setPrefix(JNGL_UNITTEST_DATA);
+	}
+};
+
+} // namespace
+
+CATCH_REGISTER_LISTENER(DataPrefix)
 
 Fixture::Fixture(const double scaleFactor) {
+	jngl::hideWindow();
+	jngl::setPrefix(JNGL_UNITTEST_DATA); // as hiding the window has forgotten it
+	// The ASCII art needs an exact window size in actual pixels, regardless of the display's scale
+	jngl::internal::setHighDpi(false);
+	const double width = 320 * scaleFactor;
+	const double height = 70 * scaleFactor;
+	// The window manager would shrink the window otherwise
+	if (width > jngl::getDesktopWidth() || height > jngl::getDesktopHeight()) {
+		SKIP("Desktop (" << jngl::getDesktopWidth() << "x" << jngl::getDesktopHeight()
+		                 << ") too small for a " << width << "x" << height << " window");
+	}
 	jngl::setScaleFactor(scaleFactor);
-	jngl::showWindow("unit test", static_cast<int>(std::lround(320 * scaleFactor)),
-	                 static_cast<int>(std::lround(70 * scaleFactor)), false, { 32, 7 }, { 32, 7 });
-	reset();
-	emptyAsciiArt = getAsciiArt();
-	using namespace boost::ut; // NOLINT
-	expect(eq(emptyAsciiArt, std::string(R"(
+	jngl::showWindow("unit test", width, height, false, { 32, 7 }, { 32, 7 });
+	try {
+		reset();
+		emptyAsciiArt = getAsciiArt();
+		REQUIRE(emptyAsciiArt == R"(
 ▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓
 ▒                              ▒
 ▒                              ▒
@@ -23,7 +57,11 @@ Fixture::Fixture(const double scaleFactor) {
 ▒                              ▒
 ▒                              ▒
 ▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓
-)")));
+)");
+	} catch (...) {
+		jngl::hideWindow();
+		throw;
+	}
 }
 
 Fixture::~Fixture() {
@@ -39,11 +77,10 @@ std::string Fixture::getAsciiArt() const {
 	// account:
 	auto reduceFactorAsFloat = static_cast<float>(10 * jngl::getScaleFactor());
 	int reduceFactor = static_cast<int>(std::lround(reduceFactorAsFloat));
-	using namespace boost::ut; // NOLINT
-	expect(approx(reduceFactorAsFloat, reduceFactor, 1e-6));
+	REQUIRE_THAT(reduceFactorAsFloat, Catch::Matchers::WithinAbs(reduceFactor, 1e-6));
 
-	expect(eq(w % reduceFactor, 0));
-	expect(eq(h % reduceFactor, 0));
+	REQUIRE(w % reduceFactor == 0);
+	REQUIRE(h % reduceFactor == 0);
 	size_t reducedW = w / reduceFactor;
 	std::vector<std::vector<std::vector<float>>> reduced;
 	size_t index = 0;
@@ -61,12 +98,12 @@ std::string Fixture::getAsciiArt() const {
 			}
 		}
 	}
-	expect(eq(index, buffer.size()));
-	assert(reduced.size() == size_t(h / reduceFactor));
-	std::string out = "\n"; // Start with a newline for prettier output by Boost.Test
-	for (auto itRow = reduced.rbegin(); itRow != reduced.rend(); ++itRow) {
-		assert(itRow->size() == reducedW);
-		for (const auto& cell : *itRow) {
+	REQUIRE(index == buffer.size());
+	REQUIRE(reduced.size() == size_t(h / reduceFactor));
+	std::string out = "\n"; // Start with a newline so that the ASCII art lines up in test output
+	for (const auto& row : std::ranges::reverse_view(reduced)) {
+		REQUIRE(row.size() == reducedW);
+		for (const auto& cell : row) {
 			// ASCII:
 			// const static std::vector<std::string> chars = { "@", "#", "%", "x", "o",
 			//                                                 ";", ":", ",", ".", " " };
@@ -76,7 +113,7 @@ std::string Fixture::getAsciiArt() const {
 
 			float gray = (cell.at(0) + cell.at(1) + cell.at(2)) / 3.0f;
 			const size_t index = std::lround(gray * static_cast<float>(chars.size() - 1));
-			assert(index < chars.size());
+			REQUIRE(index < chars.size());
 			out += chars[index];
 		}
 		out += "\n";
@@ -93,8 +130,12 @@ void Fixture::reset() {
 	const double frameSize = 5;
 	const jngl::Vec2 screen(jngl::getScreenWidth(), jngl::getScreenHeight());
 	jngl::setColor(0x000000_rgb);
-	jngl::drawRect(-screen.x / 2, screen.y / 2 - frameSize, screen.x, frameSize); // bottom
-	jngl::drawRect(-screen.x / 2, -screen.y / 2, screen.x, frameSize);            // top
-	jngl::drawRect(screen.x / 2 - frameSize, -screen.y / 2, frameSize, screen.y); // right
-	jngl::drawRect(-screen.x / 2, -screen.y / 2, frameSize, screen.y);            // left
+	jngl::drawRect(jngl::modelview().translate({ -screen.x / 2, screen.y / 2 - frameSize }),
+	               { screen.x, frameSize }, 0x000000_rgb); // bottom
+	jngl::drawRect(jngl::modelview().translate({ -screen.x / 2, -screen.y / 2 }),
+	               { screen.x, frameSize }, 0x000000_rgb); // top
+	jngl::drawRect(jngl::modelview().translate({ screen.x / 2 - frameSize, -screen.y / 2 }),
+	               { frameSize, screen.y }, 0x000000_rgb); // right
+	jngl::drawRect(jngl::modelview().translate({ -screen.x / 2, -screen.y / 2 }),
+	               { frameSize, screen.y }, 0x000000_rgb); // left
 }

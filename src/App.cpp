@@ -1,14 +1,20 @@
-// Copyright 2019-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2019-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include "App.hpp"
 
+#ifdef JNGL_GPU_BACKEND
+#include "GpuBackend.hpp"
+#endif
 #include "jngl/AppParameters.hpp"
+#include "jngl/Scene.hpp"
 #include "jngl/ShaderProgram.hpp"
+#include "jngl/matrix.hpp"
+#include "jngl/other.hpp"
 #include "jngl/screen.hpp"
 #include "jngl/window.hpp"
-#include "jngl/work.hpp"
 #include "log.hpp"
+#include "main.hpp"
 #include "windowptr.hpp"
 
 #include <cmath>
@@ -31,6 +37,8 @@ struct App::Impl {
 	bool pixelArt = false;
 	std::optional<uint32_t> steamAppId;
 	std::set<ShaderProgram*> shaderPrograms;
+	std::function<double(int, int)> scaleFactor;
+	std::optional<Vec2> screenSize;
 };
 
 App::App() {
@@ -46,16 +54,28 @@ App::~App() {
 
 App& App::instance() {
 	if (!self) {
-		self = new App;
+		static App dummy; // e.g. for unit tests
+		self = &dummy;
 	}
 	return *self;
 }
 
 Finally App::init(AppParameters params) {
 	assert(impl == nullptr);
-	impl = std::make_unique<App::Impl>(
-	    App::Impl{ std::move(params.displayName), params.pixelArt, params.steamAppId, {} });
+	impl = std::make_unique<App::Impl>(App::Impl{ .displayName = std::move(params.displayName),
+	                                              .pixelArt = params.pixelArt,
+	                                              .steamAppId = params.steamAppId,
+	                                              .shaderPrograms = {},
+	                                              .scaleFactor = std::move(params.scaleFactor),
+	                                              .screenSize = std::nullopt });
 	return Finally{ [this]() { impl.reset(); } };
+}
+
+std::optional<Vec2> App::getScreenSize() const {
+	if (!impl) {
+		return std::nullopt;
+	}
+	return impl->screenSize;
 }
 
 void App::atExit(std::function<void()> f) {
@@ -65,14 +85,82 @@ void App::atExit(std::function<void()> f) {
 void App::callAtExitFunctions() {
 	auto tmp = std::move(callAtExit);
 	assert(callAtExit.empty());
-	for (const auto& f : tmp) {
-		f();
+
+	// destroy Singletons in the reverse order that they were created:
+	const auto end = tmp.rend();
+	for (auto it = tmp.rbegin(); it != end; ++it) {
+		(*it)();
 	}
+
 	if (!callAtExit.empty()) {
 		internal::warn("The destructor of a Singleton caused the creation of another Singleton. "
 		               "Use handleIfAlive inside of destructors of Singletons.");
 	}
 	callAtExit.clear();
+}
+
+namespace {
+#if defined(GL_DEBUG_OUTPUT) && !defined(NDEBUG) && !defined(JNGL_GPU_BACKEND)
+#ifdef _WIN32
+void __stdcall
+#else
+void
+#endif
+debugCallback(GLenum /*source*/, GLenum /*type*/, GLuint /*id*/, GLenum severity,
+              GLsizei /*length*/, const GLchar* message, const void* /*userParam*/) {
+	if (severity == GL_DEBUG_SEVERITY_HIGH) {
+		internal::error(message);
+	} else if (severity == GL_DEBUG_SEVERITY_MEDIUM) {
+		internal::warn(message);
+	} else if (severity != GL_DEBUG_SEVERITY_NOTIFICATION) {
+		internal::info(message);
+	} else {
+		// NVIDIA driver will spam us, see https://stackoverflow.com/q/46771287/647898
+		// internal::trace(message);
+	}
+}
+#endif
+} // namespace
+
+void App::initGl() {
+#ifdef JNGL_GPU_BACKEND
+	// The GPU backends need no GL state, clearing happens when each frame begins. The
+	// projection is handed to it by updateProjectionMatrix().
+	reset();
+	modelviewStack = {};
+	setVerticalSync(true);
+#else
+#if defined(GL_DEBUG_OUTPUT) && !defined(NDEBUG)
+#ifdef GLAD_GL
+	if (GLAD_GL_VERSION_4_3 != 0 || GLAD_GL_KHR_debug != 0) {
+#endif
+		glEnable(GL_DEBUG_OUTPUT);
+		glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+		glDebugMessageCallback(reinterpret_cast<GLDEBUGPROC>(debugCallback), nullptr); // NOLINT
+#ifdef GLAD_GL
+	}
+#endif
+#endif
+
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	reset();
+	modelviewStack = {};
+
+	clearBackgroundColor();
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	glFlush();
+	setVerticalSync(true);
+#endif
+}
+
+double App::getScaleFactorFor(const int width, const int height) const {
+	if (impl && impl->scaleFactor) {
+		return impl->scaleFactor(width, height);
+	}
+	return getScaleFactor();
 }
 
 std::string App::getDisplayName() const {
@@ -81,17 +169,17 @@ std::string App::getDisplayName() const {
 
 void App::setDisplayName(const std::string& displayName) {
 	if (!impl) { // e.g. Android when using showWindow without jnglInit
-		new Finally(init({})); // leak
+		static Finally dummy(init({}));
 	}
 	impl->displayName = displayName;
 }
 
-void App::mainLoop() {
+uint8_t App::mainLoop() {
 	if (impl->steamAppId) {
 		initSteamAchievements();
 	}
-	internal::debug("Starting main loop for '{}'.", impl->displayName);
-	pWindow->mainLoop();
+	internal::trace("Starting main loop for '{}'.", impl->displayName);
+	return pWindow->mainLoop();
 }
 
 bool App::isPixelArt() {
@@ -104,7 +192,7 @@ void App::setPixelArt(const bool pixelArt) {
 
 void App::registerShaderProgram(ShaderProgram* shaderProgram) {
 	if (!impl) { // unit tests
-		new Finally(init({})); // leak
+		static Finally dummy(init({}));
 	}
 	impl->shaderPrograms.insert(shaderProgram);
 }
@@ -114,17 +202,57 @@ void App::unregisterShaderProgram(ShaderProgram* shaderProgram) {
 }
 
 void App::updateProjectionMatrix() const {
+#ifdef JNGL_GPU_BACKEND
+	// The projection is a per-draw push constant on the GPU backends
+	if (auto* const renderer = gpuRendererIfExists()) {
+		renderer->setProjection(opengl::projection);
+	}
+#else
+	if (!impl) {
+		return; // no ShaderProgram has been registered yet
+	}
 	for (const auto shaderProgram : impl->shaderPrograms) {
 		const auto context = shaderProgram->use();
 		glUniformMatrix4fv(shaderProgram->getUniformLocation("projection"), 1, GL_FALSE,
 		                   opengl::projection.data);
 	}
+#endif
+}
+
+namespace internal {
+
+std::pair<int, int> getMinAspectRatio(const AppParameters& params) {
+	if (params.minAspectRatio) {
+		return *params.minAspectRatio;
+	}
+	if (params.screenSize) {
+		return { std::lround(params.screenSize->x), std::lround(params.screenSize->y) };
+	}
+	return { 1, 3 };
+}
+
+std::pair<int, int> getMaxAspectRatio(const AppParameters& params) {
+	if (params.maxAspectRatio) {
+		return *params.maxAspectRatio;
+	}
+	if (params.screenSize) {
+		return { std::lround(params.screenSize->x), std::lround(params.screenSize->y) };
+	}
+	return { 3, 1 };
+}
+
+double getWindowedScaleFactor(const Vec2 screenSize) {
+	const double scaleFactor = std::min((getDesktopWidth() * 0.85) / screenSize.x,
+	                                    (getDesktopHeight() * 0.85) / screenSize.y);
+	if (scaleFactor > 1) {
+		return std::floor(scaleFactor);
+	}
+	return scaleFactor;
 }
 
 #if !defined(__APPLE__) || !defined(TARGET_OS_IPHONE) || !TARGET_OS_IPHONE // iOS
-namespace internal {
 
-void mainLoop(AppParameters params) {
+uint8_t mainLoop(AppParameters params) {
 	auto context = App::instance().init(params);
 	if (auto id = params.steamAppId) {
 		jngl::initSteam(*id);
@@ -133,48 +261,70 @@ void mainLoop(AppParameters params) {
 	bool fullscreen = false;
 #if (!defined(__EMSCRIPTEN__) && defined(NDEBUG)) || defined(__ANDROID__)
 	fullscreen = true;
+	if (!params.fullscreen.has_value()) {
+		for (const auto& arg : jngl::getArgs()) {
+			if (arg == "--window" || arg == "--windowed") {
+				fullscreen = false;
+				break;
+			}
+		}
+	}
+#else
+	if (!params.fullscreen.has_value()) {
+		for (const auto& arg : jngl::getArgs()) {
+			if (arg == "--fullscreen") {
+				fullscreen = true;
+				break;
+			}
+		}
+	}
 #endif
 	if (params.fullscreen) {
 		fullscreen = *params.fullscreen;
 	}
-	std::pair<int, int> minAspectRatio{ 1, 3 };
-	std::pair<int, int> maxAspectRatio{ 3, 1 };
-	if (params.screenSize) {
-		maxAspectRatio = minAspectRatio = std::pair<int, int>(std::lround(params.screenSize->x),
-		                                                      std::lround(params.screenSize->y));
-	} else {
+	if (!params.screenSize) { // needs to be done here for platforms (e.g. Android) where the
+		                      // desktop size is only known after creating the window
 		params.screenSize = { static_cast<double>(getDesktopWidth()),
 			                  static_cast<double>(getDesktopHeight()) };
-		fullscreen = true;
+	}
+	if (params.screenSize->x > 0 /* e.g. Android returns -1 */) {
+		App::instance().impl->screenSize = params.screenSize;
 	}
 	if (!fullscreen) {
-		// Make window as big as possible
-		const double scaleFactor = std::min((getDesktopWidth() * 0.925) / params.screenSize->x,
-		                                    (getDesktopHeight() * 0.925) / params.screenSize->y);
-		if (scaleFactor > 1) {
-			setScaleFactor(std::floor(scaleFactor));
-		} else {
-			setScaleFactor(scaleFactor);
+		setScaleFactor(getWindowedScaleFactor(*params.screenSize));
+	}
+	int windowPixelWidth = static_cast<int>(std::lround(params.screenSize->x * getScaleFactor()));
+	int windowPixelHeight = static_cast<int>(std::lround(params.screenSize->y * getScaleFactor()));
+#ifdef JNGL_RECORD
+	if (!fullscreen && (windowPixelWidth % 2 != 0 || windowPixelHeight % 2 != 0)) {
+		auto oldWindowPixelWidth = windowPixelWidth;
+		auto oldWindowPixelHeight = windowPixelHeight;
+		if (windowPixelWidth % 2 != 0) {
+			--windowPixelWidth; // make sure width is even for recording in H.264
 		}
+		if (windowPixelHeight % 2 != 0) {
+			--windowPixelHeight; // make sure height is even for recording in H.264
+		}
+		const double newScaleFactor =
+		    std::min(static_cast<double>(windowPixelWidth) / params.screenSize->x,
+		             static_cast<double>(windowPixelHeight) / params.screenSize->y);
+		auto scaleFactor = getScaleFactor();
+		setScaleFactor(newScaleFactor);
+		internal::debug(
+		    "Adjusted scale factor from {} to {} to get even window dimensions ({}x{} -> {}x{}).",
+		    scaleFactor, newScaleFactor, oldWindowPixelWidth, oldWindowPixelHeight,
+		    windowPixelWidth, windowPixelHeight);
 	}
-	showWindow(params.displayName,
-	           fullscreen ? getDesktopWidth()
-	                      : static_cast<int>(std::lround(params.screenSize->x * getScaleFactor())),
-	           fullscreen ? getDesktopHeight()
-	                      : static_cast<int>(std::lround(params.screenSize->y * getScaleFactor())),
-	           fullscreen, params.minAspectRatio ? *params.minAspectRatio : minAspectRatio,
-	           params.maxAspectRatio ? *params.maxAspectRatio : maxAspectRatio);
-	if (fullscreen && params.screenSize->x > 0 && params.screenSize->y > 0) {
-		const auto windowSize = jngl::getWindowSize();
-		setScaleFactor(std::min(static_cast<double>(windowSize[0]) / params.screenSize->x,
-		                        static_cast<double>(windowSize[1]) / params.screenSize->y));
-	}
-	setWork(params.start());
-	App::instance().mainLoop();
+#endif
+	showWindow(params.displayName, windowPixelWidth, windowPixelHeight, fullscreen,
+	           getMinAspectRatio(params), getMaxAspectRatio(params));
+	setScene(params.start());
+	uint8_t exitcode = App::instance().mainLoop();
 	hideWindow();
+	return exitcode;
 }
 
-} // namespace internal
 #endif
+} // namespace internal
 
 } // namespace jngl

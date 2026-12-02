@@ -1,8 +1,8 @@
 *.DS_Store
 /build*/
+/build*.ninja
 Thumbs.db
 /.vscode/.browse*
-/.vscode/settings.json
 /.vscode/tags
 /.vscode/cquery*
 /.vscode/ipch/
@@ -12,6 +12,7 @@ Thumbs.db
 /nintendo
 /.clangd/
 /.cache/
+/.claude/
 
 # Visual Studio
 /out/

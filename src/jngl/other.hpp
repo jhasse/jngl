@@ -1,12 +1,20 @@
-// Copyright 2014-2022 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2014-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 /// Miscellaneous functions
 /// @file
 #pragma once
 
+#include "Finally.hpp"
+#include "Vec2.hpp"
+
+#include <cstdint>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 namespace jngl {
 
@@ -34,11 +42,19 @@ void clearBackBuffer();
 /// If this returns false you should hide any "Quit Game" menu buttons.
 bool canQuit();
 
-/// Emit a quit event which will exit App::mainLoop() and set running() to false
+/// Emit a quit event (i.e. call Work::onQuitEvent), exit the main loop and set running() to false
 ///
 /// If the window hasn't been created yet or the loop is already about to quit, this function does
 /// nothing
 void quit() noexcept;
+
+/// Exit main loop with and let the OS process return \a exitcode
+///
+/// If \a exitcode != 0 Work::onQuitEvent won't be called.
+///
+/// \throws std::runtime_error when called twice, on platforms where canQuit() returns false, or the
+/// window hasn't been created yet.
+void forceQuit(uint8_t exitcode);
 
 /// Undo quit() or ignore a quit event caused by the user closing the main window
 void cancelQuit();
@@ -51,6 +67,9 @@ void cancelQuit();
 /// How many times Work::step is called per second (default: 60)
 unsigned int getStepsPerSecond();
 
+/// Time in seconds of a step, i.e. 1 / getStepsPerSecond()
+float getDelta();
+
 /// How many times Work::step should be called per second (default: 60)
 void setStepsPerSecond(unsigned int);
 
@@ -62,11 +81,25 @@ void setAntiAliasing(bool enabled);
 /// Returns whether MSAA is enabled. If the device doesn't support it, it will always return false.
 bool getAntiAliasing();
 
+/// Returns which graphics API draws, with its version as the driver gives it, e.g. "OpenGL 4.6
+/// (Core Profile) Mesa 25.1.4" or "OpenGL ES 3.0 (WebGL 2.0)", or "" if there's no window yet
+std::string getGraphicsApi();
+
 /// Toggles V-SYNC
 void setVerticalSync(bool enabled);
 
 /// Returns whether V-SYNC is enabled. Many devices always enable V-SYNC with no way to turn it off.
 bool getVerticalSync();
+
+/// Enables scissor testing, clipping all rendering to the rectangle from \a position to
+/// \a position + \a size in screen coordinates (with (0, 0) at the center of the screen)
+///
+/// This is useful for split-screen multiplayer or scrolling. Keep the returned Finally object
+/// alive while the scissor test should be active, and destroy nested ones innermost first: while
+/// one is inside another, what's drawn is clipped to where both overlap. Also while a FrameBuffer
+/// is used in between (see FrameBuffer::use()), where the rectangle is at the same place as it
+/// would be on the screen, with (0, 0) at the center of the FrameBuffer.
+Finally scissor(Vec2 position, Vec2 size);
 
 /// Sets the icon for the window (Desktop-only)
 void setIcon(const std::string& filename);
@@ -78,9 +111,6 @@ void setPrefix(const std::string& path);
 std::string getPrefix();
 
 /// \deprecated Use jngl::writeConfig and jngl::readConfig instead.
-void setConfigPath(const std::string& path);
-
-/// \deprecated Use jngl::writeConfig and jngl::readConfig instead.
 ///
 /// Returns the directory where to store configuration files and save games.
 /// - Windows: `%%AppData%/Display Name/`
@@ -89,13 +119,31 @@ void setConfigPath(const std::string& path);
 /// - Android/iOS: Data path provided by the OS
 [[deprecated("use jngl::writeConfig and jngl::readConfig instead")]] std::string getConfigPath();
 
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__) && (!defined(__APPLE__) || !TARGET_OS_IPHONE)
+/// Returns the directory where to store files the user may want to find, share or back up
+/// themselves, e.g. replays, save games or maps they've made, ending with a slash.
+///
+/// The same folder other games use for that, e.g. StarCraft II:
+/// - Windows: `Documents/Display Name/`, wherever the Documents folder is (e.g. moved by OneDrive)
+/// - Linux: `$XDG_DATA_HOME/Display Name/`, i.e. `~/.local/share/Display Name/` by default
+/// - macOS: `~/Library/Application Support/Display Name/`, as accessing `~/Documents` would ask the
+///   user for permission first. This is the same directory as getConfigPath().
+///
+/// Only available on desktop platforms. The directory may not exist yet. See setDocumentsPath() for
+/// another one.
+std::string getDocumentsPath();
+
+/// Use \a path rather than the directory above for getDocumentsPath() from now on, e.g. a fresh one
+/// for each test. It may be called before the window's been created, unlike getDocumentsPath().
+void setDocumentsPath(const std::string& path);
+#endif
+
 /// Returns the directory of the currently running binary
 std::string getBinaryPath();
 
-/// Called by JNGL_MAIN_BEGIN to set command line arguments
-void setArgs(std::vector<std::string>);
-
-/// Returns the command line arguments passed to the executable
+/// Returns the command line arguments passed to the executable (empty when there are no arguments)
+///
+/// Does not include the executable name itself (in contrast to argc/argv).
 std::vector<std::string> getArgs();
 
 /// Returns a stringstream containing the whole file. This will read from the .apk on Android
@@ -127,7 +175,16 @@ void openURL(const std::string&);
 /// Rounds a double to an integer, just like std::lround
 int round(double v);
 
+/// Rounds a float to an integer, just like std::lround
+int round(float v);
+
+/// Returns the number of characters in the UTF-8 string
+int utf8Length(std::string_view);
+
 namespace internal {
+
+/// Called by JNGL_MAIN_BEGIN to set command line arguments
+void setArgs(std::vector<std::string>);
 
 /// Returns the directory where to store configuration files and save games.
 ///

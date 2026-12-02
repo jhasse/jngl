@@ -1,4 +1,4 @@
-// Copyright 2020-2023 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2020-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
 #include <jngl.hpp>
@@ -7,6 +7,7 @@
 JNGL_MAIN_BEGIN {
 	try {
 		jngl::showWindow("Android Test", 1920, 1080);
+		jngl::setFullscreen(true); // just test that this is a noop
 
 		jngl::Video video("verysmall.ogv");
 		while (jngl::running() && !video.finished()) {
@@ -30,7 +31,7 @@ JNGL_MAIN_BEGIN {
 			sprite.drawClipped({0.3, 0.3}, {0.7, 0.7});
 			jngl::setColor(200, jngl::mouseDown(jngl::mouse::Left) ? 255 : 54, 45);
 			for (const auto mouse : jngl::getTouchPositions()) {
-				jngl::drawRect(mouse.x, mouse.y, 300, 300);
+				jngl::drawRect({ mouse.x, mouse.y }, { 300, 300 });
 			}
 			// jngl::setSpriteColor(255, 255, 255, 120);
 			const auto mouse = jngl::getMousePos();
@@ -45,7 +46,37 @@ JNGL_MAIN_BEGIN {
 				jngl::setKeyboardVisible(true);
 			}
 			text += jngl::getTextInput();
+			if (jngl::keyPressed(jngl::key::BackSpace) && !text.empty()) {
+				// Remove the last UTF-8 character, i.e. the last byte plus any continuation bytes
+				do {
+					text.pop_back();
+				} while (!text.empty() && (text.back() & 0xc0) == 0x80);
+			}
+			if (jngl::keyPressed(jngl::key::Return)) {
+				text += '\n';
+			}
 			jngl::print(text, -100, -200);
+
+			// Physical keyboard test:
+			std::string keysDown = "keys down:";
+			for (const auto& [key, name] :
+			     { std::pair{ jngl::key::Left, "Left" }, std::pair{ jngl::key::Right, "Right" },
+			       std::pair{ jngl::key::Up, "Up" }, std::pair{ jngl::key::Down, "Down" },
+			       std::pair{ jngl::key::Space, "Space" }, std::pair{ jngl::key::Shift, "Shift" },
+			       std::pair{ jngl::key::Ctrl, "Ctrl" },
+			       std::pair{ jngl::key::Escape, "Escape" } }) {
+				if (jngl::keyDown(key)) {
+					keysDown += " ";
+					keysDown += name;
+				}
+			}
+			for (const char c : { 'w', 'a', 's', 'd' }) {
+				if (jngl::keyDown(c)) {
+					keysDown += " ";
+					keysDown += c;
+				}
+			}
+			jngl::print(keysDown, -100, 250);
 
 			jngl::setColor(255, 0, 0);
 			jngl::drawCircle(jngl::Vec2(-800, -400), 30); // top left

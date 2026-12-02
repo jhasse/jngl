@@ -4,16 +4,27 @@ android {
     sourceSets {
         main {
             assets.srcDirs = ["../../../data"]
+            // JNGL's Java helper, needed by jngl::errorMessage() to show a dialog:
+            java.srcDirs += ["../../java"]
         }
     }
     defaultConfig {
         applicationId = 'com.bixense.jngl_test'
         minSdkVersion 21
-        targetSdkVersion 34
-        compileSdk 34
+        targetSdkVersion 36
+        compileSdk 36
         externalNativeBuild {
             cmake {
                 arguments "-DANDROID_STL=c++_shared"
+            }
+        }
+        // E.g. ./gradlew installDebug -Pvulkan to use JNGL's Vulkan renderer instead of OpenGL ES
+        if (project.hasProperty('vulkan')) {
+            minSdkVersion 28
+            externalNativeBuild {
+                cmake {
+                    arguments "-DJNGL_VULKAN=ON"
+                }
             }
         }
     }
@@ -23,21 +34,21 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'),
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
                     'proguard-rules.pro'
         }
     }
     externalNativeBuild {
         cmake {
-            version '3.16.0+'
+            version '3.19.0+'
             path 'src/main/cpp/CMakeLists.txt'
         }
     }
-    ndkVersion '27.1.12297006'
+    ndkVersion '29.0.14206865'
     namespace 'com.bixense.jngl_test'
 }
 
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
-    implementation 'com.google.oboe:oboe:1.8.1'
+    implementation 'com.google.oboe:oboe:1.10.0'
 }

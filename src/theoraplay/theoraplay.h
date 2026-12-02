@@ -9,12 +9,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
-struct THEORAPLAY_Io
-{
-    long (*read)(THEORAPLAY_Io *io, void *buf, long buflen);
-    void (*close)(THEORAPLAY_Io *io);
-    void *userdata;
+struct THEORAPLAY_Io {
+	long (*read)(THEORAPLAY_Io* io, void* buf, long buflen);
+	void (*close)(THEORAPLAY_Io* io);
+	void* userdata;
 };
 
 struct THEORAPLAY_Decoder;
@@ -23,8 +23,8 @@ struct THEORAPLAY_Decoder;
 enum THEORAPLAY_VideoFormat : uint8_t {
 	THEORAPLAY_VIDFMT_YV12, /* NTSC colorspace, planar YCrCb 4:2:0 */
 	THEORAPLAY_VIDFMT_IYUV, /* NTSC colorspace, planar YCbCr 4:2:0 */
-	THEORAPLAY_VIDFMT_RGB,  /* 24 bits packed pixel RGB */
-	THEORAPLAY_VIDFMT_RGBA  /* 32 bits packed pixel RGBA (full alpha). */
+	THEORAPLAY_VIDFMT_RGB, //< 24 bits packed pixel RGB
+	THEORAPLAY_VIDFMT_RGBA, //< 32 bits packed pixel RGBA (full alpha)
 };
 
 struct THEORAPLAY_VideoFrame {
@@ -33,17 +33,19 @@ struct THEORAPLAY_VideoFrame {
 	unsigned int width;
 	unsigned int height;
 	THEORAPLAY_VideoFormat format;
-	unsigned char* pixels;
-	struct THEORAPLAY_VideoFrame* next;
+	unsigned char* pixels = nullptr; //< pointer into the ring buffer, not owned by this struct
+	std::unique_ptr<THEORAPLAY_VideoFrame> next;
 };
 
 struct THEORAPLAY_AudioPacket {
+	~THEORAPLAY_AudioPacket() noexcept;
+
 	unsigned int playms; /* playback start time in milliseconds. */
 	int channels;
 	int freq;
 	int frames;
 	float* samples; /* frames * channels float32 samples. */
-	struct THEORAPLAY_AudioPacket* next;
+	std::unique_ptr<THEORAPLAY_AudioPacket> next;
 };
 
 THEORAPLAY_Decoder* THEORAPLAY_startDecodeFile(const char* fname, unsigned int maxframes,
@@ -60,11 +62,9 @@ bool THEORAPLAY_hasAudioStream(THEORAPLAY_Decoder*);
 unsigned int THEORAPLAY_availableVideo(THEORAPLAY_Decoder*);
 unsigned int THEORAPLAY_availableAudio(THEORAPLAY_Decoder*);
 
-const THEORAPLAY_AudioPacket *THEORAPLAY_getAudio(THEORAPLAY_Decoder*);
-void THEORAPLAY_freeAudio(const THEORAPLAY_AudioPacket *item);
+std::unique_ptr<const THEORAPLAY_AudioPacket> THEORAPLAY_getAudio(THEORAPLAY_Decoder*);
 
-const THEORAPLAY_VideoFrame *THEORAPLAY_getVideo(THEORAPLAY_Decoder*);
-void THEORAPLAY_freeVideo(const THEORAPLAY_VideoFrame *item);
+std::unique_ptr<const THEORAPLAY_VideoFrame> THEORAPLAY_getVideo(THEORAPLAY_Decoder*);
 
 /// is the background thread done decoding? (returns true before THEORAPLAY_isDecoding)
 bool THEORAPLAY_threadDone(THEORAPLAY_Decoder*);

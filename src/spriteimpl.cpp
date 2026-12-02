@@ -1,6 +1,5 @@
-// Copyright 2007-2024 Jan Niklas Hasse <jhasse@bixense.com>
+// Copyright 2007-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
-
 #include "spriteimpl.hpp"
 
 #include "TextureCache.hpp"
@@ -8,12 +7,14 @@
 #include "jngl/ImageData.hpp"
 #include "jngl/message.hpp"
 #include "jngl/screen.hpp"
-#include "texture.hpp"
 #include "windowptr.hpp"
+
+#include <cmath>
 
 namespace jngl {
 
 Rgba gSpriteColor{ 1, 1, 1, 1 };
+std::optional<BlendMode> gBlendMode;
 
 void setSpriteColor(unsigned char red, unsigned char green, unsigned char blue) {
 	gSpriteColor.setRgb(Rgb::u8(red, green, blue));
@@ -48,17 +49,20 @@ void setSpriteAlpha(unsigned char alpha) {
 	gSpriteColor.setAlpha(Alpha::u8(alpha));
 }
 
-std::unordered_map<std::string_view, std::shared_ptr<Sprite>> sprites_;
-
 // halfLoad is used, if we only want to find out the width or height of an image. Load won't throw
 // an exception then
 Sprite& GetSprite(std::string_view filename, const Sprite::LoadType loadType) {
-	auto it = sprites_.find(filename);
-	if (it == sprites_.end()) { // texture hasn't been loaded yet?
+	auto& sprites = TextureCache::handle().sprites;
+#if __cpp_lib_generic_unordered_lookup
+	auto it = sprites.find(filename);
+#else
+	auto it = sprites.find(std::string(filename));
+#endif
+	if (it == sprites.end()) { // texture hasn't been loaded yet?
 		if (loadType != Sprite::LoadType::HALF) {
 			pWindow.ThrowIfNull();
 		}
-		return *sprites_.emplace(filename, std::make_shared<Sprite>(filename, loadType))
+		return *sprites.emplace(filename, std::make_shared<Sprite>(filename, loadType))
 		            .first->second;
 	}
 	return *(it->second);
@@ -87,13 +91,24 @@ Finally loadSprite(const std::string& filename) {
 	return Finally(nullptr);
 }
 
-Sprite::Loader::Loader(std::string filename) noexcept : filename(std::move(filename)) {
-	if (sprites_.count(this->filename) == 0) {
-		imageDataFuture = std::async(std::launch::async, [this]() {
+Sprite::Loader::Loader(std::string filename, const bool mipmap) noexcept
+: filename(std::move(filename)), mipmap(mipmap) {
+	if (!TextureCache::handle().sprites.contains(this->filename)) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+		// Without -pthread there are no threads and std::launch::async would throw
+		// std::system_error, so load right away instead (operator bool is true afterwards)
+		constexpr auto policy = std::launch::deferred;
+#else
+		constexpr auto policy = std::launch::async;
+#endif
+		imageDataFuture = std::async(policy, [this]() {
 			auto tmp = ImageData::load(this->filename, getScaleFactor());
 			tmp->pixels(); // TODO: Not needed when Sprite loading and jngl::load will be reworked
 			return tmp;
 		});
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+		imageDataFuture.wait(); // doesn't throw, shared() rethrows should loading have failed
+#endif
 	}
 }
 
@@ -106,17 +121,22 @@ Sprite::Loader::~Loader() noexcept {
 }
 
 std::shared_ptr<Sprite> Sprite::Loader::shared() const {
-	if (auto it = sprites_.find(filename); it != sprites_.end()) {
+	auto& sprites = TextureCache::handle().sprites;
+	if (auto it = sprites.find(filename); it != sprites.end()) {
+		if (mipmap) {
+			it->second->enableMipmaps();
+		}
 		return it->second;
 	}
 	auto imageData = imageDataFuture.get();
 	double scale = imageData->getImageWidth() == imageData->getWidth() ? getScaleFactor() : 1;
-	return sprites_.try_emplace(filename, std::make_shared<Sprite>(*imageData, scale, filename))
+	return sprites
+	    .try_emplace(filename, std::make_shared<Sprite>(*imageData, scale, filename, mipmap))
 	    .first->second;
 }
 
 Sprite::Loader::operator bool() const {
-	if (sprites_.count(filename) > 0) {
+	if (TextureCache::handle().sprites.contains(filename)) {
 		return true;
 	}
 	return imageDataFuture.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
@@ -127,17 +147,13 @@ Sprite* Sprite::Loader::operator->() const {
 }
 
 void unload(const std::string& filename) {
-	auto it = sprites_.find(filename);
-	if (it != sprites_.end()) {
-		sprites_.erase(it);
-	}
+	auto& sprites = TextureCache::handle().sprites;
+	sprites.erase(filename);
 	TextureCache::handle().remove(filename);
 }
 
 void unloadAll() {
-	sprites_.clear();
 	TextureCache::destroy();
-	Texture::unloadShader();
 }
 
 int getWidth(const std::string& filename) {

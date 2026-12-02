@@ -1,113 +1,174 @@
 name: Windows
 on: [push]
 jobs:
-  clang-cl:
-    runs-on: windows-2022
+  clang:
+    runs-on: windows-2025
     steps:
-    - uses: actions/checkout@v4
-    - name: Cache CPM.cmake packages
-      uses: actions/cache@v4
+    - uses: actions/checkout@v5
+    # The newest one for this workflow, as each builds different packages from source
+    - name: Restore CPM.cmake packages
+      id: cpm-restore
+      uses: actions/cache/restore@v6
       with:
         path: .cache/cpm
-        key: cpm
+        key: cpm-${{ github.workflow }}
+        restore-keys: cpm-${{ github.workflow }}-
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
+    - name: Configure
+      run: cmake -Bbuild -G"Ninja Multi-Config" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      shell: bash
+    - name: Build (Debug)
+      run: cmake --build build --config Debug
+    # From the directories, which CPM names after a hash of what's downloaded into them, so that
+    # the cache is only saved again once something new was downloaded
+    - name: Key CPM.cmake packages
+      id: cpm-key
+      shell: bash
+      run: echo "key=cpm-$GITHUB_WORKFLOW-$(ls -d .cache/cpm/*/*/ | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+    - name: Save CPM.cmake packages
+      if: steps.cpm-key.outputs.key != steps.cpm-restore.outputs.cache-matched-key
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/cpm
+        key: ${{ steps.cpm-key.outputs.key }}
+    - uses: extractions/setup-just@v2
+    - name: Unittest (Debug)
+      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
+      run: just unittest-headless
+    - name: Build (Release)
+      run: cmake --build build --config Release
+    - name: Unittest (Release)
+      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
+      run: just unittest-headless Release
+
+  clang-cl:
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v5
+    # The newest one for this workflow, as each builds different packages from source
+    - name: Restore CPM.cmake packages
+      id: cpm-restore
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache/cpm
+        key: cpm-${{ github.workflow }}
+        restore-keys: cpm-${{ github.workflow }}-
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
     - uses: ilammy/msvc-dev-cmd@v1
     - name: Configure
-      run: cmake -Bbuild -G"Ninja Multi-Config" -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+      run: cmake -Bbuild -G"Ninja Multi-Config" -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      shell: bash
     - name: Build (Debug)
       run: cmake --build build --config Debug
-    - name: Unittest (Debug)
+    # From the directories, which CPM names after a hash of what's downloaded into them, so that
+    # the cache is only saved again once something new was downloaded
+    - name: Key CPM.cmake packages
+      id: cpm-key
       shell: bash
-      working-directory: build
+      run: echo "key=cpm-$GITHUB_WORKFLOW-$(ls -d .cache/cpm/*/*/ | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+    - name: Save CPM.cmake packages
+      if: steps.cpm-key.outputs.key != steps.cpm-restore.outputs.cache-matched-key
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/cpm
+        key: ${{ steps.cpm-key.outputs.key }}
+    - uses: extractions/setup-just@v2
+    - name: Unittest (Debug)
       # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
-      run: |
-        Debug/jngl-unittest Color
-        Debug/jngl-unittest Rgb
-        Debug/jngl-unittest Drawable
-        Debug/jngl-unittest ImageData
-        Debug/jngl-unittest FinallyTest
-        Debug/jngl-unittest halfLoadTest
-        Debug/jngl-unittest getBinaryPath
-        Debug/jngl-unittest readAsset
-        Debug/jngl-unittest Vec2
+      run: just unittest-headless
     - name: Build (Release)
       run: cmake --build build --config Release
     - name: Unittest (Release)
-      shell: bash
-      working-directory: build
       # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
-      run: |
-        Release/jngl-unittest Color
-        Release/jngl-unittest Rgb
-        Release/jngl-unittest Drawable
-        Release/jngl-unittest ImageData
-        Release/jngl-unittest FinallyTest
-        Release/jngl-unittest halfLoadTest
-        Release/jngl-unittest getBinaryPath
-        Release/jngl-unittest readAsset
-        Release/jngl-unittest Vec2
+      run: just unittest-headless Release
 
   msvc:
-    runs-on: windows-2022
+    runs-on: windows-2025
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
+    # The newest one for this workflow, as each builds different packages from source
+    - name: Restore CPM.cmake packages
+      id: cpm-restore
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache/cpm
+        key: cpm-${{ github.workflow }}
+        restore-keys: cpm-${{ github.workflow }}-
+    - name: Configure
+      run: cmake -Bbuild -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      shell: bash
+    - name: Build (Debug)
+      run: cmake --build build --config Debug
+    # From the directories, which CPM names after a hash of what's downloaded into them, so that
+    # the cache is only saved again once something new was downloaded
+    - name: Key CPM.cmake packages
+      id: cpm-key
+      shell: bash
+      run: echo "key=cpm-$GITHUB_WORKFLOW-$(ls -d .cache/cpm/*/*/ | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+    - name: Save CPM.cmake packages
+      if: steps.cpm-key.outputs.key != steps.cpm-restore.outputs.cache-matched-key
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/cpm
+        key: ${{ steps.cpm-key.outputs.key }}
+    - uses: extractions/setup-just@v2
+    - name: Unittest (Debug)
+      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
+      run: just unittest-headless
+    - name: Build (Release)
+      run: cmake --build build --config Release
+    - name: Unittest (Release)
+      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
+      run: just unittest-headless Release
+
+  d3d12:
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v5
     - name: Cache CPM.cmake packages
       uses: actions/cache@v4
       with:
         path: .cache/cpm
         key: cpm
-    - name: Configure
-      run: cmake -Bbuild
-    - name: Build (Debug)
-      run: cmake --build build --config Debug
-    - name: Unittest (Debug)
-      shell: bash
-      working-directory: build
-      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
+    # The MSVC STL of Visual Studio 2026 requires Clang 22 or newer, but the image has LLVM 20.
+    # Remove this step once the image has been updated.
+    - name: Upgrade LLVM
+      run: winget install --id LLVM.LLVM --exact --source winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
+    - name: Install the Vulkan SDK
+      # for its shader compilers, which jngl-shaderc uses at build time
+      uses: jakoch/install-vulkan-sdk-action@v1
+      with:
+        vulkan_version: 1.4.363.0
+    - name: Put the Vulkan SDK's DLLs on PATH
+      run: echo "$env:VULKAN_SDK\Bin" >> $env:GITHUB_PATH
+    - name: Install cja
+      run: pip install git+https://github.com/jhasse/cja
+    - name: Build
+      run: cja build -Bbuild-d3d12 --release -DJNGL_D3D12=1
+    - name: Unittest
+      # on WARP, as there's no GPU
       run: |
-        Debug/jngl-unittest Color
-        Debug/jngl-unittest Rgb
-        Debug/jngl-unittest Drawable
-        Debug/jngl-unittest ImageData
-        Debug/jngl-unittest FinallyTest
-        Debug/jngl-unittest halfLoadTest
-        Debug/jngl-unittest getBinaryPath
-        Debug/jngl-unittest readAsset
-        Debug/jngl-unittest Vec2
-    - name: Build (Release)
-      run: cmake --build build --config Release
-    - name: Unittest (Release)
-      shell: bash
-      working-directory: build
-      # tests like CharacterTest need OpenGL 2.0 and can't run on GitHub Actions runners
-      run: |
-        Release/jngl-unittest Color
-        Release/jngl-unittest Rgb
-        Release/jngl-unittest Drawable
-        Release/jngl-unittest ImageData
-        Release/jngl-unittest FinallyTest
-        Release/jngl-unittest halfLoadTest
-        Release/jngl-unittest getBinaryPath
-        Release/jngl-unittest readAsset
-        Release/jngl-unittest Vec2
-    - name: Configure (UWP)
-      run: cmake -Bbuild-uwp -DCMAKE_SYSTEM_NAME=WindowsStore '-DCMAKE_SYSTEM_VERSION=10.0'
-    - name: Build (UWP, Debug)
-      run: cmake --build build-uwp --config Debug
-    - name: Build (UWP, Release)
-      run: cmake --build build-uwp --config Release
+        cd build-d3d12
+        ./jngl-unittest
 
-  mingw-sdl:
+  mingw:
     runs-on: [ubuntu-latest]
     container:
-      image: registry.fedoraproject.org/fedora-minimal:39
+      image: registry.fedoraproject.org/fedora-minimal:40
     steps:
     - name: Install dependencies
-      run: microdnf install -y cmake ninja-build mingw64-pkg-config mingw64-libvorbis mingw64-SDL2 mingw64-fontconfig mingw64-libwebp mingw64-dlfcn mingw32-nsis mingw64-gcc-c++ tar gzip
-    - uses: actions/checkout@v4
+      run: microdnf install -y cmake ninja-build mingw64-pkg-config mingw64-libvorbis mingw64-SDL3 mingw64-fontconfig mingw64-libwebp mingw64-dlfcn mingw32-nsis mingw64-gcc-c++ tar gzip
+    - uses: actions/checkout@v5
     - name: Build with CMake and GCC
       run: |
-        mingw64-cmake -Bbuild-windows -GNinja -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=0 -DJNGL_SDL2=1
-        ninja -Cbuild-windows
+        mingw64-cmake -Bbuild-windows -DCMAKE_BUILD_TYPE=Debug -DBUILD_SHARED_LIBS=0
+        cmake --build build-windows
 
 env:
   CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
