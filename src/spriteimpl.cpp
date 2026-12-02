@@ -90,11 +90,21 @@ Finally loadSprite(const std::string& filename) {
 Sprite::Loader::Loader(std::string filename, const bool mipmap) noexcept
 : filename(std::move(filename)), mipmap(mipmap) {
 	if (!TextureCache::handle().sprites.contains(this->filename)) {
-		imageDataFuture = std::async(std::launch::async, [this]() {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+		// Without -pthread there are no threads and std::launch::async would throw
+		// std::system_error, so load right away instead (operator bool is true afterwards)
+		constexpr auto policy = std::launch::deferred;
+#else
+		constexpr auto policy = std::launch::async;
+#endif
+		imageDataFuture = std::async(policy, [this]() {
 			auto tmp = ImageData::load(this->filename, getScaleFactor());
 			tmp->pixels(); // TODO: Not needed when Sprite loading and jngl::load will be reworked
 			return tmp;
 		});
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+		imageDataFuture.wait(); // doesn't throw, shared() rethrows should loading have failed
+#endif
 	}
 }
 

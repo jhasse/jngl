@@ -207,8 +207,14 @@ std::chrono::milliseconds lengthOf(const std::vector<float>& samples) {
 
 } // namespace
 
-SoundFile::SoundFile(const std::string& filename, const std::launch policy)
+SoundFile::SoundFile(const std::string& filename, std::launch policy)
 : buffer(std::make_shared<std::vector<float>>()) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+	// Without -pthread there are no threads and std::launch::async would throw std::system_error.
+	// Decode right away instead, so that isLoaded() is true afterwards like it would be eventually.
+	const bool decodeNow = (policy & std::launch::async) == std::launch::async;
+	policy = std::launch::deferred;
+#endif
 	// Into its own std::shared_ptr of the buffer, which is still there should this SoundFile be
 	// moved from in the meantime
 	loader = std::async(policy, [filename, buffer = buffer]() {
@@ -236,6 +242,11 @@ SoundFile::SoundFile(const std::string& filename, const std::launch policy)
 #endif
 		);
 	}).share();
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+	if (decodeNow) {
+		loader.wait(); // doesn't throw, load() rethrows should decoding have failed
+	}
+#endif
 }
 
 SoundFile::~SoundFile() = default;
