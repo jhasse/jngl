@@ -4,7 +4,7 @@
 /// Direct3D 12 backend, see GpuBackend.hpp.
 ///
 /// A 2D backend for the SDL3 platform on Windows, with the same API as VulkanRenderer (see
-/// GpuBackend.hpp), except that it doesn't compile shaders at runtime: all of them, the built-in
+/// GpuBackend.hpp). Like it, it doesn't compile shaders at runtime: all of them, the built-in
 /// ones and those of a game's ShaderPrograms, are compiled at build time by jngl-shaderc from GLSL
 /// to SPIR-V, translated to HLSL and compiled to DXBC, see HlslCompiler.hpp and ShaderBytecode.
 ///

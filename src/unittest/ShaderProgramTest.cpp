@@ -5,9 +5,7 @@
 #include "TestShaders.hpp"
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 #include <cstdint>
-#include <jngl/Shader.hpp>
 #include <jngl/ShaderProgram.hpp>
 #include <jngl/Sprite.hpp>
 #include <jngl/matrix.hpp>
@@ -145,35 +143,6 @@ TEST_CASE("sampler declared in both branches of an #ifdef") {
 	sprite.draw(jngl::modelview().translate(center), &program);
 	REQUIRE(f.getAsciiArt() == expected);
 }
-
-#ifdef JNGL_VULKAN
-TEST_CASE("a second sampler is an error on Vulkan") {
-	// There'd be no texture for it, the one that's drawn is the only one
-	REQUIRE_THROWS_WITH(jngl::Shader(R"(#version 300 es
-		uniform sampler2D tex;
-		uniform sampler2D mask;
-		in mediump vec2 texCoord;
-		out lowp vec4 outColor;
-		void main() {
-			outColor = texture(tex, texCoord) * texture(mask, texCoord);
-		})",
-	                                 jngl::Shader::Type::FRAGMENT),
-	                    Catch::Matchers::ContainsSubstring("tex and mask"));
-}
-
-TEST_CASE("Vulkan reports GLSL errors when the ShaderProgram is created") {
-	Fixture f(1.f);
-	// It's only compiled once, together with the other shader
-	const jngl::Shader fragment(R"(#version 300 es
-		out lowp vec4 outColor;
-		void main() {
-			outColor = undeclared;
-		})",
-	                            jngl::Shader::Type::FRAGMENT);
-	REQUIRE_THROWS_WITH(jngl::ShaderProgram(jngl::Sprite::vertexShader(), fragment),
-	                    Catch::Matchers::ContainsSubstring("'undeclared' : undeclared identifier"));
-}
-#endif
 
 TEST_CASE("Sprite::batch with a custom ShaderProgram") {
 	Fixture f(1.f);
