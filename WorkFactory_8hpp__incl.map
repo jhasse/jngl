@@ -1,22 +1,22 @@
 <map id="jngl/WorkFactory.hpp" name="jngl/WorkFactory.hpp">
-<area shape="rect" id="Node000001" title=" " alt="" coords="365,5,547,31"/>
-<area shape="rect" id="Node000002" href="$Scene_8hpp.html" title="Contains jngl::Scene class and related functions." alt="" coords="409,79,503,105"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="459,31,459,63,453,63,453,31"/>
-<area shape="rect" id="Node000003" href="$work_8hpp.html" title=" " alt="" coords="413,153,499,178"/>
-<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="459,105,459,137,453,137,453,105"/>
-<area shape="rect" id="Node000004" href="$Vec2_8hpp.html" title="Contains jngl::Vec2 class." alt="" coords="187,226,272,252"/>
-<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="418,181,283,224,282,219,417,176"/>
-<area shape="rect" id="Node000007" href="$Job_8hpp.html" title="Contains jngl::Job class and related functions." alt="" coords="417,226,495,252"/>
-<area shape="poly" id="edge6_Node000003_Node000007" title=" " alt="" coords="459,179,459,211,453,211,453,179"/>
-<area shape="rect" id="Node000010" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/memory.html" title=" " alt="" coords="531,300,600,326"/>
-<area shape="poly" id="edge10_Node000003_Node000010" title=" " alt="" coords="469,177,509,225,552,286,547,289,505,228,465,181"/>
-<area shape="rect" id="Node000005" title=" " alt="" coords="5,300,171,326"/>
-<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="207,255,127,295,124,290,204,250"/>
-<area shape="rect" id="Node000006" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/iosfwd.html" title=" " alt="" coords="195,300,264,326"/>
-<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="232,252,232,284,227,284,227,252"/>
-<area shape="rect" id="Node000008" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/filesystem.html" title=" " alt="" coords="288,300,381,326"/>
-<area shape="poly" id="edge7_Node000007_Node000008" title=" " alt="" coords="437,255,370,294,367,289,434,250"/>
-<area shape="rect" id="Node000009" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/functional.html" title=" " alt="" coords="405,300,507,326"/>
-<area shape="poly" id="edge8_Node000007_Node000009" title=" " alt="" coords="459,252,459,284,453,284,453,252"/>
-<area shape="poly" id="edge9_Node000007_Node000010" title=" " alt="" coords="476,250,536,289,533,294,473,255"/>
+<area shape="rect" id="Node000001" title=" " alt="" coords="192,5,373,31"/>
+<area shape="rect" id="Node000002" href="$Scene_8hpp.html" title="Contains jngl::Scene class and related functions." alt="" coords="236,79,329,105"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="285,31,285,63,280,63,280,31"/>
+<area shape="rect" id="Node000003" href="$work_8hpp.html" title=" " alt="" coords="240,153,325,178"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="285,105,285,137,280,137,280,105"/>
+<area shape="rect" id="Node000004" href="$Job_8hpp.html" title="Contains jngl::Job class and related functions." alt="" coords="152,226,229,252"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="269,181,220,219,216,215,265,177"/>
+<area shape="rect" id="Node000007" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/memory.html" title=" " alt="" coords="248,300,317,326"/>
+<area shape="poly" id="edge10_Node000003_Node000007" title=" " alt="" coords="285,179,285,285,280,285,280,179"/>
+<area shape="rect" id="Node000008" href="$Vec2_8hpp.html" title="Contains jngl::Vec2 class." alt="" coords="381,226,467,252"/>
+<area shape="poly" id="edge7_Node000003_Node000008" title=" " alt="" coords="308,176,388,217,385,221,305,181"/>
+<area shape="rect" id="Node000005" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/filesystem.html" title=" " alt="" coords="5,300,99,326"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="168,255,90,295,88,290,166,250"/>
+<area shape="rect" id="Node000006" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/functional.html" title=" " alt="" coords="123,300,224,326"/>
+<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="190,253,182,286,177,284,185,252"/>
+<area shape="poly" id="edge6_Node000004_Node000007" title=" " alt="" coords="208,250,257,288,254,293,205,255"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="341,300,507,326"/>
+<area shape="poly" id="edge8_Node000008_Node000009" title=" " alt="" coords="427,252,427,284,421,284,421,252"/>
+<area shape="rect" id="Node000010" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/iosfwd.html" title=" " alt="" coords="531,300,600,326"/>
+<area shape="poly" id="edge9_Node000008_Node000010" title=" " alt="" coords="449,250,529,290,526,295,447,255"/>
 </map>

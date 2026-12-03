@@ -12,8 +12,8 @@
 <g id="Node000001" class="node">
 <title>Node1</title>
 <g id="a_Node000001"><a xlink:title=" ">
-<polygon fill="#999999" stroke="#666666" points="406,-240.25 270,-240.25 270,-221 406,-221 406,-240.25"/>
-<text text-anchor="middle" x="338" y="-226.75" font-family="ui-monospace,monospace" font-size="10.00">jngl/WorkFactory.hpp</text>
+<polygon fill="#999999" stroke="#666666" points="276,-240.25 140,-240.25 140,-221 276,-221 276,-240.25"/>
+<text text-anchor="middle" x="208" y="-226.75" font-family="ui-monospace,monospace" font-size="10.00">jngl/WorkFactory.hpp</text>
 </a>
 </g>
 </g>
@@ -21,8 +21,8 @@
 <g id="Node000002" class="node">
 <title>Node2</title>
 <g id="a_Node000002"><a xlink:href="Scene_8hpp.html" target="_top" xlink:title="Contains jngl::Scene class and related functions.">
-<polygon fill="white" stroke="#666666" points="373,-185 303,-185 303,-165.75 373,-165.75 373,-185"/>
-<text text-anchor="middle" x="338" y="-171.5" font-family="ui-monospace,monospace" font-size="10.00">Scene.hpp</text>
+<polygon fill="white" stroke="#666666" points="243,-185 173,-185 173,-165.75 243,-165.75 243,-185"/>
+<text text-anchor="middle" x="208" y="-171.5" font-family="ui-monospace,monospace" font-size="10.00">Scene.hpp</text>
 </a>
 </g>
 </g>
@@ -30,8 +30,8 @@
 <g id="edge1_Node000001_Node000002" class="edge">
 <title>Node1&#45;&gt;Node2</title>
 <g id="a_edge1_Node000001_Node000002"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M338,-220.83C338,-214.32 338,-205.17 338,-196.87"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="341.5,-196.87 338,-186.87 334.5,-196.87 341.5,-196.87"/>
+<path fill="none" stroke="#63b8ff" d="M208,-220.83C208,-214.32 208,-205.17 208,-196.87"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="211.5,-196.87 208,-186.87 204.5,-196.87 211.5,-196.87"/>
 </a>
 </g>
 </g>
@@ -39,8 +39,8 @@
 <g id="Node000003" class="node">
 <title>Node3</title>
 <g id="a_Node000003"><a xlink:href="work_8hpp.html" target="_top" xlink:title=" ">
-<polygon fill="white" stroke="#666666" points="370,-129.75 306,-129.75 306,-110.5 370,-110.5 370,-129.75"/>
-<text text-anchor="middle" x="338" y="-116.25" font-family="ui-monospace,monospace" font-size="10.00">work.hpp</text>
+<polygon fill="white" stroke="#666666" points="240,-129.75 176,-129.75 176,-110.5 240,-110.5 240,-129.75"/>
+<text text-anchor="middle" x="208" y="-116.25" font-family="ui-monospace,monospace" font-size="10.00">work.hpp</text>
 </a>
 </g>
 </g>
@@ -48,17 +48,17 @@
 <g id="edge2_Node000002_Node000003" class="edge">
 <title>Node2&#45;&gt;Node3</title>
 <g id="a_edge2_Node000002_Node000003"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M338,-165.58C338,-159.07 338,-149.92 338,-141.62"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="341.5,-141.62 338,-131.62 334.5,-141.62 341.5,-141.62"/>
+<path fill="none" stroke="#63b8ff" d="M208,-165.58C208,-159.07 208,-149.92 208,-141.62"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="211.5,-141.62 208,-131.62 204.5,-141.62 211.5,-141.62"/>
 </a>
 </g>
 </g>
 <!-- Node4 -->
 <g id="Node000004" class="node">
 <title>Node4</title>
-<g id="a_Node000004"><a xlink:href="Vec2_8hpp.html" target="_top" xlink:title="Contains jngl::Vec2 class.">
-<polygon fill="white" stroke="#666666" points="200,-74.5 136,-74.5 136,-55.25 200,-55.25 200,-74.5"/>
-<text text-anchor="middle" x="168" y="-61" font-family="ui-monospace,monospace" font-size="10.00">Vec2.hpp</text>
+<g id="a_Node000004"><a xlink:href="Job_8hpp.html" target="_top" xlink:title="Contains jngl::Job class and related functions.">
+<polygon fill="white" stroke="#666666" points="168,-74.5 110,-74.5 110,-55.25 168,-55.25 168,-74.5"/>
+<text text-anchor="middle" x="139" y="-61" font-family="ui-monospace,monospace" font-size="10.00">Job.hpp</text>
 </a>
 </g>
 </g>
@@ -66,53 +66,53 @@
 <g id="edge3_Node000003_Node000004" class="edge">
 <title>Node3&#45;&gt;Node4</title>
 <g id="a_edge3_Node000003_Node000004"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M309.16,-110.09C281.32,-101.37 238.93,-88.09 207.86,-78.36"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="209.01,-75.05 198.42,-75.4 206.92,-81.73 209.01,-75.05"/>
+<path fill="none" stroke="#63b8ff" d="M196.3,-110.09C186.22,-102.32 171.46,-90.92 159.44,-81.65"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="161.79,-79.04 151.73,-75.7 157.51,-84.58 161.79,-79.04"/>
 </a>
 </g>
 </g>
 <!-- Node7 -->
 <g id="Node000007" class="node">
 <title>Node7</title>
-<g id="a_Node000007"><a xlink:href="Job_8hpp.html" target="_top" xlink:title="Contains jngl::Job class and related functions.">
-<polygon fill="white" stroke="#666666" points="367,-74.5 309,-74.5 309,-55.25 367,-55.25 367,-74.5"/>
-<text text-anchor="middle" x="338" y="-61" font-family="ui-monospace,monospace" font-size="10.00">Job.hpp</text>
+<g id="a_Node000007"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/memory.html" xlink:title=" ">
+<polygon fill="white" stroke="#666666" points="234,-19.25 182,-19.25 182,0 234,0 234,-19.25"/>
+<text text-anchor="middle" x="208" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">memory</text>
 </a>
 </g>
 </g>
 <!-- Node3&#45;&gt;Node7 -->
-<g id="edge6_Node000003_Node000007" class="edge">
+<g id="edge10_Node000003_Node000007" class="edge">
 <title>Node3&#45;&gt;Node7</title>
-<g id="a_edge6_Node000003_Node000007"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M338,-110.33C338,-103.82 338,-94.67 338,-86.37"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="341.5,-86.37 338,-76.37 334.5,-86.37 341.5,-86.37"/>
+<g id="a_edge10_Node000003_Node000007"><a xlink:title=" ">
+<path fill="none" stroke="#63b8ff" d="M208,-110.25C208,-93 208,-54.58 208,-30.81"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="211.5,-31.14 208,-21.14 204.5,-31.14 211.5,-31.14"/>
 </a>
 </g>
 </g>
-<!-- Node10 -->
-<g id="Node000010" class="node">
-<title>Node10</title>
-<g id="a_Node000010"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/memory.html" xlink:title=" ">
-<polygon fill="white" stroke="#666666" points="446,-19.25 394,-19.25 394,0 446,0 446,-19.25"/>
-<text text-anchor="middle" x="420" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">memory</text>
+<!-- Node8 -->
+<g id="Node000008" class="node">
+<title>Node8</title>
+<g id="a_Node000008"><a xlink:href="Vec2_8hpp.html" target="_top" xlink:title="Contains jngl::Vec2 class.">
+<polygon fill="white" stroke="#666666" points="346,-74.5 282,-74.5 282,-55.25 346,-55.25 346,-74.5"/>
+<text text-anchor="middle" x="314" y="-61" font-family="ui-monospace,monospace" font-size="10.00">Vec2.hpp</text>
 </a>
 </g>
 </g>
-<!-- Node3&#45;&gt;Node10 -->
-<g id="edge10_Node000003_Node000010" class="edge">
-<title>Node3&#45;&gt;Node10</title>
-<g id="a_edge10_Node000003_Node000010"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M346.14,-110.12C354.03,-101.27 366.22,-87.26 376,-74.5 387.51,-59.49 399.64,-41.73 408.24,-28.74"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="410.91,-31.05 413.47,-20.77 405.06,-27.21 410.91,-31.05"/>
+<!-- Node3&#45;&gt;Node8 -->
+<g id="edge7_Node000003_Node000008" class="edge">
+<title>Node3&#45;&gt;Node8</title>
+<g id="a_edge7_Node000003_Node000008"><a xlink:title=" ">
+<path fill="none" stroke="#63b8ff" d="M225.98,-110.09C242.35,-101.87 266.79,-89.59 285.76,-80.06"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="287.21,-83.25 294.58,-75.63 284.07,-76.99 287.21,-83.25"/>
 </a>
 </g>
 </g>
 <!-- Node5 -->
 <g id="Node000005" class="node">
 <title>Node5</title>
-<g id="a_Node000005"><a xlink:title=" ">
-<polygon fill="#e0e0e0" stroke="#999999" points="124,-19.25 0,-19.25 0,0 124,0 124,-19.25"/>
-<text text-anchor="middle" x="62" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">boost/qvm_lite.hpp</text>
+<g id="a_Node000005"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/filesystem.html" xlink:title=" ">
+<polygon fill="white" stroke="#666666" points="70,-19.25 0,-19.25 0,0 70,0 70,-19.25"/>
+<text text-anchor="middle" x="35" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">filesystem</text>
 </a>
 </g>
 </g>
@@ -120,17 +120,17 @@
 <g id="edge4_Node000004_Node000005" class="edge">
 <title>Node4&#45;&gt;Node5</title>
 <g id="a_edge4_Node000004_Node000005"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M150.02,-54.84C133.65,-46.62 109.21,-34.34 90.24,-24.81"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="91.93,-21.74 81.42,-20.38 88.79,-28 91.93,-21.74"/>
+<path fill="none" stroke="#63b8ff" d="M121.36,-54.84C105.37,-46.66 81.54,-34.46 62.96,-24.94"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="64.57,-21.83 54.08,-20.39 61.38,-28.07 64.57,-21.83"/>
 </a>
 </g>
 </g>
 <!-- Node6 -->
 <g id="Node000006" class="node">
 <title>Node6</title>
-<g id="a_Node000006"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/iosfwd.html" xlink:title=" ">
-<polygon fill="white" stroke="#666666" points="194,-19.25 142,-19.25 142,0 194,0 194,-19.25"/>
-<text text-anchor="middle" x="168" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">iosfwd</text>
+<g id="a_Node000006"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/functional.html" xlink:title=" ">
+<polygon fill="white" stroke="#666666" points="164,-19.25 88,-19.25 88,0 164,0 164,-19.25"/>
+<text text-anchor="middle" x="126" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">functional</text>
 </a>
 </g>
 </g>
@@ -138,53 +138,53 @@
 <g id="edge5_Node000004_Node000006" class="edge">
 <title>Node4&#45;&gt;Node6</title>
 <g id="a_edge5_Node000004_Node000006"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M168,-55.08C168,-48.57 168,-39.42 168,-31.12"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="171.5,-31.12 168,-21.12 164.5,-31.12 171.5,-31.12"/>
+<path fill="none" stroke="#63b8ff" d="M136.85,-55.08C135.23,-48.42 132.92,-38.99 130.86,-30.53"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="134.32,-29.96 128.55,-21.08 127.52,-31.62 134.32,-29.96"/>
 </a>
 </g>
 </g>
-<!-- Node8 -->
-<g id="Node000008" class="node">
-<title>Node8</title>
-<g id="a_Node000008"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/filesystem.html" xlink:title=" ">
-<polygon fill="white" stroke="#666666" points="282,-19.25 212,-19.25 212,0 282,0 282,-19.25"/>
-<text text-anchor="middle" x="247" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">filesystem</text>
-</a>
-</g>
-</g>
-<!-- Node7&#45;&gt;Node8 -->
-<g id="edge7_Node000007_Node000008" class="edge">
-<title>Node7&#45;&gt;Node8</title>
-<g id="a_edge7_Node000007_Node000008"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M322.56,-54.84C308.84,-46.81 288.5,-34.91 272.38,-25.48"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="274.22,-22.5 263.82,-20.47 270.68,-28.54 274.22,-22.5"/>
+<!-- Node4&#45;&gt;Node7 -->
+<g id="edge6_Node000004_Node000007" class="edge">
+<title>Node4&#45;&gt;Node7</title>
+<g id="a_edge6_Node000004_Node000007"><a xlink:title=" ">
+<path fill="none" stroke="#63b8ff" d="M150.7,-54.84C160.78,-47.07 175.54,-35.67 187.56,-26.4"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="189.49,-29.33 195.27,-20.45 185.21,-23.79 189.49,-29.33"/>
 </a>
 </g>
 </g>
 <!-- Node9 -->
 <g id="Node000009" class="node">
 <title>Node9</title>
-<g id="a_Node000009"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/functional.html" xlink:title=" ">
-<polygon fill="white" stroke="#666666" points="376,-19.25 300,-19.25 300,0 376,0 376,-19.25"/>
-<text text-anchor="middle" x="338" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">functional</text>
+<g id="a_Node000009"><a xlink:title=" ">
+<polygon fill="#e0e0e0" stroke="#999999" points="376,-19.25 252,-19.25 252,0 376,0 376,-19.25"/>
+<text text-anchor="middle" x="314" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">boost/qvm_lite.hpp</text>
 </a>
 </g>
 </g>
-<!-- Node7&#45;&gt;Node9 -->
-<g id="edge8_Node000007_Node000009" class="edge">
-<title>Node7&#45;&gt;Node9</title>
-<g id="a_edge8_Node000007_Node000009"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M338,-55.08C338,-48.57 338,-39.42 338,-31.12"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="341.5,-31.12 338,-21.12 334.5,-31.12 341.5,-31.12"/>
+<!-- Node8&#45;&gt;Node9 -->
+<g id="edge8_Node000008_Node000009" class="edge">
+<title>Node8&#45;&gt;Node9</title>
+<g id="a_edge8_Node000008_Node000009"><a xlink:title=" ">
+<path fill="none" stroke="#63b8ff" d="M314,-55.08C314,-48.57 314,-39.42 314,-31.12"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="317.5,-31.12 314,-21.12 310.5,-31.12 317.5,-31.12"/>
 </a>
 </g>
 </g>
-<!-- Node7&#45;&gt;Node10 -->
-<g id="edge9_Node000007_Node000010" class="edge">
-<title>Node7&#45;&gt;Node10</title>
-<g id="a_edge9_Node000007_Node000010"><a xlink:title=" ">
-<path fill="none" stroke="#63b8ff" d="M351.91,-54.84C364.16,-46.89 382.25,-35.14 396.71,-25.75"/>
-<polygon fill="#63b8ff" stroke="#63b8ff" points="398.27,-28.91 404.75,-20.53 394.46,-23.04 398.27,-28.91"/>
+<!-- Node10 -->
+<g id="Node000010" class="node">
+<title>Node10</title>
+<g id="a_Node000010"><a target="_parent" xlink:href="http://en.cppreference.com/w/cpp/header/iosfwd.html" xlink:title=" ">
+<polygon fill="white" stroke="#666666" points="446,-19.25 394,-19.25 394,0 446,0 446,-19.25"/>
+<text text-anchor="middle" x="420" y="-5.75" font-family="ui-monospace,monospace" font-size="10.00">iosfwd</text>
+</a>
+</g>
+</g>
+<!-- Node8&#45;&gt;Node10 -->
+<g id="edge9_Node000008_Node000010" class="edge">
+<title>Node8&#45;&gt;Node10</title>
+<g id="a_edge9_Node000008_Node000010"><a xlink:title=" ">
+<path fill="none" stroke="#63b8ff" d="M331.98,-54.84C348.35,-46.62 372.79,-34.34 391.76,-24.81"/>
+<polygon fill="#63b8ff" stroke="#63b8ff" points="393.21,-28 400.58,-20.38 390.07,-21.74 393.21,-28"/>
 </a>
 </g>
 </g>
