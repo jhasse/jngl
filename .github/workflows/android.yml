@@ -8,7 +8,7 @@ jobs:
   build:
     runs-on: [ubuntu-latest]
     container:
-      image: registry.gitlab.com/jhasse/android-ndk-docker:r29
+      image: registry.gitlab.com/jhasse/android-ndk-docker:r30
     steps:
     - uses: actions/checkout@v5
     # The newest one for this workflow, as each builds different packages from source
