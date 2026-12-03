@@ -19,8 +19,17 @@ jobs:
         path: .cache/cpm
         key: cpm-${{ github.workflow }}
         restore-keys: cpm-${{ github.workflow }}-
+    # What Gradle downloads from Maven Central and Google, which only changes with the versions in
+    # these files. Saved after a successful build if there was no exact match. Gradle itself comes
+    # with the container. Java takes the home directory from /etc/passwd, not from $HOME
+    - name: Cache Gradle's dependencies
+      uses: actions/cache@v6
+      with:
+        path: /root/.gradle/caches/modules-2
+        key: gradle-${{ hashFiles('android/test/**/*.gradle', 'android/test/gradle/wrapper/gradle-wrapper.properties') }}
+    # --no-daemon so that Gradle has written and closed its cache before it is saved
     - name: Build
-      run: cd android/test && ./gradlew build
+      run: cd android/test && ./gradlew --no-daemon build
     # From the directories, which CPM names after a hash of what's downloaded into them, so that
     # the cache is only saved again once something new was downloaded
     - name: Key CPM.cmake packages
