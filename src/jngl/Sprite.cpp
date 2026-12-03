@@ -36,9 +36,9 @@
 #if __cplusplus < 202002L
 #include <boost/algorithm/string/predicate.hpp>
 #endif
+#include <cmath>
 #include <cstddef>
 #include <cstring>
-#include <cmath>
 #include <optional>
 #include <sstream>
 #ifndef NOWEBP
@@ -483,7 +483,7 @@ Finally Sprite::LoadPNG(const std::string& filename, FILE* const fp, const bool 
 		throw std::runtime_error(std::string("libpng error while reading (" + filename + ")"));
 	}
 
-	if (setjmp(png_jmpbuf(png_ptr))) {
+	if (setjmp(png_jmpbuf(png_ptr))) { // NOLINT(modernize-avoid-setjmp-longjmp)
 		// Free all of the memory associated with the png_ptr and info_ptr
 		png_destroy_read_struct(&png_ptr, &info_ptr, nullptr);
 		throw std::runtime_error(std::string("Error reading file. (" + filename + ")"));

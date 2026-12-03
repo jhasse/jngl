@@ -58,6 +58,7 @@ using ScissorState = std::tuple<bool, GLint, GLint, GLint, GLint>;
 #ifdef JNGL_GPU_BACKEND
 #define REQUIRE_SCISSOR_STATE(...)
 #else
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): REQUIRE has to see the expression itself
 #define REQUIRE_SCISSOR_STATE(...) REQUIRE(__VA_ARGS__)
 #endif
 

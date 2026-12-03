@@ -48,7 +48,7 @@ void Fade::step() {
 			work->onLoad();
 			if (auto correctScene = getNextScene()) {
 				work = std::move(correctScene);
-				setScene(std::move(self));
+				setScene(self);
 			} else {
 				break;
 			}

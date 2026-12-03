@@ -3,8 +3,8 @@
 /// @file
 #pragma once
 
-#include "Vec2.hpp"
 #include "Job.hpp"
+#include "Vec2.hpp"
 
 #include <memory>
 
