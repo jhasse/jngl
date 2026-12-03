@@ -9,12 +9,12 @@
 #ifndef JNGL_VULKAN
 #include <EGL/egl.h>
 #endif
-#include <jni.h>
-#include <utility>
 #include <android/input.h>
+#include <jni.h>
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct android_app;
@@ -92,7 +92,7 @@ private:
 		EGLContext context;
 
 		struct SurfaceWrapper {
-			SurfaceWrapper(const DisplayWrapper& parent);
+			explicit SurfaceWrapper(const DisplayWrapper& parent);
 			~SurfaceWrapper();
 			const DisplayWrapper& parent;
 			EGLSurface surface;
