@@ -220,8 +220,8 @@ private:
 	/// Called when a controller is added or removed
 	std::function<void()> controllerChangedCallback;
 
-	unsigned int stepsPerSecond = 60;
 	double mouseWheel = 0;
+	unsigned int stepsPerSecond = 60;
 	GLuint vaoSquare = 0;
 	bool shouldExit = false;
 	std::optional<int> forceExitCode;
@@ -242,6 +242,7 @@ private:
 	std::stack<bool*> needToBeSetFalse_;
 	int mousex_ = 0;
 	int mousey_ = 0;
+	int mouseHiddenCount = 0;
 	int fontSize_ = 12;
 	int width_, height_;
 	MouseInfo mouseInfo;
@@ -261,7 +262,7 @@ private:
 
 	/// As calculated by calculateCanvasSize() when the window got created. The canvas goes back to
 	/// this when the active Scene doesn't support any of the candidates.
-	Canvas originalCanvas{ -1, -1, -1, -1 };
+	Canvas originalCanvas{ .width = -1, .height = -1, .canvasWidth = -1, .canvasHeight = -1 };
 
 	/// What the active Scene gets asked for in this order, see Scene::supportsScreenSize(). Empty
 	/// if it has to be calculated again for the actual window.
@@ -285,7 +286,6 @@ private:
 	std::vector<std::shared_ptr<Job>> jobs;
 	std::vector<std::shared_ptr<Job>> jobsToAdd;
 	std::vector<Job*> jobsToRemove;
-	int mouseHiddenCount = 0;
 
 	FrameLimiter frameLimiter{ 1.0 / static_cast<double>(stepsPerSecond) };
 	bool frameLimiterEnabled = true; // see jngl::setFrameLimiter

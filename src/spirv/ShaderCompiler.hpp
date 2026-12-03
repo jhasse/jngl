@@ -1,9 +1,9 @@
 // Copyright 2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 
-/// GLSL -> SPIR-V compilation for the Vulkan, Direct3D 12 and Metal backends: at runtime for
-/// user-defined jngl::ShaderPrograms, and at build time for the built-in ones by jngl-shaderc (see
-/// BuiltinShaders.hpp).
+/// GLSL -> SPIR-V compilation for the Vulkan, Direct3D 12 and Metal backends, at build time by
+/// jngl-shaderc: of the built-in ShaderPrograms (see BuiltinShaders.hpp) and of user-defined ones
+/// (see jngl_compile_shaders() in CMakeLists.txt).
 ///
 /// JNGL's public Shader API (see jngl/Shader.hpp) hands shaders to the engine as GLSL source,
 /// written for OpenGL. These backends compile that source to SPIR-V so the public API doesn't have
@@ -51,10 +51,5 @@ struct CompiledProgram {
 /// Compiles a program's GLSL shaders to SPIR-V, with the uniforms of both in the same block.
 /// Throws std::runtime_error on a compilation error.
 CompiledProgram compileGlslProgram(const char* vertexSource, const char* fragmentSource);
-
-/// Throws std::runtime_error if GLSL \a source for the given shader \a stage has uniforms, inputs or
-/// outputs that aren't supported, see jngl::Shader. It's only compiled together with the program's
-/// other shader, see compileGlslProgram, as that's what their layout depends on.
-void checkGlsl(const char* source, Shader::Type stage);
 
 } // namespace jngl

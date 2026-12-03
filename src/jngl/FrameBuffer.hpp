@@ -8,12 +8,11 @@
 #include "Pixels.hpp"
 #include "Rgba.hpp"
 #include "ShaderProgram.hpp"
+#include "TextureFilter.hpp"
 #include "Vec2.hpp"
 #include "Vertex.hpp"
 
 #include <functional>
-#include "TextureFilter.hpp"
-
 #include <memory>
 #include <vector>
 

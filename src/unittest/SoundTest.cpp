@@ -1,9 +1,9 @@
 // Copyright 2024-2026 Jan Niklas Hasse <jhasse@bixense.com>
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 #include <catch2/catch_test_macros.hpp>
+#include <jngl/SoundFile.hpp>
 #include <jngl/other.hpp>
 #include <jngl/sound.hpp>
-#include <jngl/SoundFile.hpp>
 
 TEST_CASE("Sound") {
 	REQUIRE(!jngl::isPlaying("test.ogg"));

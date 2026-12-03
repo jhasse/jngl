@@ -8,23 +8,12 @@
 #include <sstream>
 #include <stdexcept>
 
-#if defined(JNGL_GPU_BACKEND) && !defined(JNGL_PRECOMPILED_SHADERS)
-#include "../spirv/ShaderCompiler.hpp"
-#endif
-
 namespace jngl {
 
 #ifdef JNGL_GPU_BACKEND
-Shader::Shader(const char* source, const Type type, const char* const /*gles20Source*/)
+Shader::Shader(const char* source, const Type /*type*/, const char* const /*gles20Source*/)
 : impl(std::make_unique<Impl>()) {
-#ifdef JNGL_PRECOMPILED_SHADERS
 	// Only compiled at build time by jngl-shaderc, see ShaderProgram(const ShaderBytecode&)
-	(void)type;
-#else
-	// What can be reported here, like on OpenGL. It's compiled with the program's other shader, see
-	// ShaderProgram.
-	checkGlsl(source, type);
-#endif
 	impl->source = source;
 }
 #else

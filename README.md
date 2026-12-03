@@ -73,10 +73,11 @@ cmake --build build-vulkan --config Release
 The same option works with cja: `cja build -DJNGL_VULKAN=1`.
 
 The built-in shaders are compiled during the build by `jngl-shaderc`, which needs
-`shaderc_shared.dll` from the SDK's `Bin` directory on `PATH`. So does the game at runtime, for
-its `jngl::Shader`s, unless it's beside the executable. Include this DLL when distributing a
-Vulkan build. The Vulkan loader is supplied by
-the graphics driver; users need a Vulkan-capable driver, but do not need the SDK.
+`shaderc_shared.dll` from the SDK's `Bin` directory on `PATH`. The Vulkan renderer doesn't compile
+shaders at runtime, so a Vulkan build doesn't need any DLLs of the SDK. Instead, a game's shaders
+have to be compiled at build time with `jngl_compile_shaders()` (see Direct3D 12 below). The Vulkan
+loader is supplied by the graphics driver; users need a Vulkan-capable driver, but do not need the
+SDK.
 
 ### Direct3D 12
 The Direct3D 12 renderer also needs the Vulkan SDK to build, for its shader compilers
@@ -88,7 +89,7 @@ cmake --build build-d3d12 --config Release
 ```
 
 During the build, `shaderc_shared.dll` and `spirv-cross-c-shared.dll` from the SDK's `Bin`
-directory must be on `PATH`. Unlike Vulkan, it doesn't compile shaders at runtime, so a Direct3D 12
+directory must be on `PATH`. Like Vulkan, it doesn't compile shaders at runtime, so a Direct3D 12
 build doesn't need any DLLs of the SDK. Instead, a game's shaders have to be compiled at build
 time, into a header with a `jngl::ShaderBytecode` for each `jngl::ShaderProgram`:
 
@@ -171,8 +172,8 @@ The Vulkan renderer works on Android 9 (API level 28) and newer. Build with
 `-DJNGL_VULKAN=ON`, e.g. the test app with `./gradlew installDebug -Pvulkan` in `android/test`.
 The built-in shaders are compiled during the build by `jngl-shaderc`, which is built for the machine
 that's building, so it needs a C++ compiler and shaderc there (see Vulkan above for Linux, Windows
-and macOS). shaderc isn't available on Android, so a game's shaders have to be compiled at build
-time with `jngl_compile_shaders()`, like for Direct3D 12 (see above).
+and macOS). A game's shaders have to be compiled at build time with `jngl_compile_shaders()`, like
+for Direct3D 12 (see above).
 
 ## iOS
 Generate an Xcode project using CMake:

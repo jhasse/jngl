@@ -44,7 +44,7 @@ android {
             path 'src/main/cpp/CMakeLists.txt'
         }
     }
-    ndkVersion '29.0.14206865'
+    ndkVersion '30.0.16248370'
     namespace 'com.bixense.jngl_test'
 }
 

@@ -13,9 +13,6 @@
 
 #ifdef JNGL_GPU_BACKEND
 #include "../GpuBackend.hpp"
-#ifndef JNGL_PRECOMPILED_SHADERS
-#include "../spirv/ShaderCompiler.hpp"
-#endif
 #endif
 
 namespace jngl {
@@ -37,25 +34,16 @@ struct ShaderProgram::Impl {
 	}
 };
 
-ShaderProgram::ShaderProgram(const Shader& vertex, const Shader& fragment)
-: impl(std::make_unique<Impl>()) {
-#ifdef JNGL_PRECOMPILED_SHADERS
-	(void)vertex;
-	(void)fragment;
+ShaderProgram::ShaderProgram(const Shader& /*vertex*/, const Shader& /*fragment*/) {
 	throw std::runtime_error(
 #ifdef JNGL_D3D12
 	    "The Direct3D 12 renderer can't compile shaders at runtime."
 #elif defined(JNGL_METAL)
 	    "The Metal renderer can't compile shaders at runtime."
 #else
-	    "The Vulkan renderer can't compile shaders at runtime on Android."
+	    "The Vulkan renderer doesn't compile shaders at runtime."
 #endif
 	    " Compile them with jngl-shaderc and use ShaderProgram(const ShaderBytecode&).");
-#else
-	impl->program = gpuRenderer().createShaderProgram(
-	    compileGlslProgram(vertex.impl->source.c_str(), fragment.impl->source.c_str()));
-	App::instance().registerShaderProgram(this);
-#endif
 }
 
 ShaderProgram::ShaderProgram(const ShaderBytecode& bytecode) : impl(std::make_unique<Impl>()) {

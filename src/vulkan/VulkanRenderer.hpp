@@ -5,7 +5,7 @@
 ///
 /// A 2D backend for the desktop SDL3 platform and Android, which draws JNGL's shapes, sprites and
 /// text, into the window or FrameBuffers (multisampled or HDR, too), also with ShaderPrograms,
-/// whose GLSL it compiles to SPIR-V, see ShaderCompiler.hpp. On Android only at build time, see
+/// whose GLSL is compiled to SPIR-V at build time, see ShaderCompiler.hpp and
 /// jngl_compile_shaders() in CMakeLists.txt.
 /// @file
 #pragma once

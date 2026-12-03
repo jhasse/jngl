@@ -28,11 +28,11 @@ enum THEORAPLAY_VideoFormat : uint8_t {
 };
 
 struct THEORAPLAY_VideoFrame {
-	unsigned int playms;
-	double fps;
-	unsigned int width;
-	unsigned int height;
-	THEORAPLAY_VideoFormat format;
+	unsigned int playms = 0;
+	double fps = 0;
+	unsigned int width = 0;
+	unsigned int height = 0;
+	THEORAPLAY_VideoFormat format = THEORAPLAY_VIDFMT_YV12;
 	unsigned char* pixels = nullptr; //< pointer into the ring buffer, not owned by this struct
 	std::unique_ptr<THEORAPLAY_VideoFrame> next;
 };
@@ -40,11 +40,11 @@ struct THEORAPLAY_VideoFrame {
 struct THEORAPLAY_AudioPacket {
 	~THEORAPLAY_AudioPacket() noexcept;
 
-	unsigned int playms; /* playback start time in milliseconds. */
-	int channels;
-	int freq;
-	int frames;
-	float* samples; /* frames * channels float32 samples. */
+	unsigned int playms = 0; /* playback start time in milliseconds. */
+	int channels = 0;
+	int freq = 0;
+	int frames = 0;
+	float* samples = nullptr; /* frames * channels float32 samples. */
 	std::unique_ptr<THEORAPLAY_AudioPacket> next;
 };
 

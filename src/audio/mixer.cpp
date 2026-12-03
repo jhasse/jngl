@@ -42,8 +42,8 @@ void Mixer::remove(const Stream* stream) {
 	// try_push: a blocking push deadlocks when nothing drains the queue (DummyImpl only
 	// steps from the main loop; integration tests never reach it). The stream then just
 	// plays out and is GC'd when it ends.
-	if (!impl->commands.try_push(reinterpret_cast<uintptr_t>(stream) +
-	                             Impl::REMOVE_FLAG)) { // NOLINT
+	if (!impl->commands.try_push(reinterpret_cast<uintptr_t>(stream) + // NOLINT
+	                             Impl::REMOVE_FLAG)) {
 		internal::debug("Mixer command queue full; dropping remove.");
 	}
 }

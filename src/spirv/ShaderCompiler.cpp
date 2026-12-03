@@ -388,13 +388,6 @@ std::vector<uint32_t> compileToSpirv(const std::string& source, const Shader::Ty
 
 } // namespace
 
-void checkGlsl(const char* const source, const Shader::Type stage) {
-	const ParsedSource parsed = parseUniforms(source);
-	layoutUniforms({ &parsed });
-	Varyings varyings;
-	assignLocations(parsed.withoutDecls, stage, varyings);
-}
-
 CompiledProgram compileGlslProgram(const char* const vertexSource,
                                    const char* const fragmentSource) {
 	const ParsedSource vertex = parseUniforms(vertexSource);

@@ -14,8 +14,8 @@
 namespace jngl {
 
 #ifdef JNGL_GPU_BACKEND
-/// Compiled together with the program's other shader, see ShaderProgram, so that their uniforms
-/// can share a layout
+/// Not compiled: that's done at build time by jngl-shaderc, together with the program's other
+/// shader, so that their uniforms can share a layout, see ShaderProgram(const ShaderBytecode&)
 struct Shader::Impl {
 	std::string source;
 };

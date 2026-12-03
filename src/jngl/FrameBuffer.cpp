@@ -537,7 +537,8 @@ FrameBuffer::Context FrameBuffer::use() const {
 		applyBlendMode();
 		applyScissor();
 	};
-	activateStack.emplace(Active{ std::move(activate), impl->width, impl->height });
+	activateStack.emplace(
+	    Active{ .activate = std::move(activate), .width = impl->width, .height = impl->height });
 	activateStack.top().activate();
 	return Context([savedProjection]() {
 		activateStack.pop();
@@ -589,7 +590,8 @@ FrameBuffer::Context FrameBuffer::use() const {
 #else
 	glGetIntegerv(GL_VIEWPORT, impl->viewport);
 #endif
-	activateStack.emplace(Active{ std::move(activate), impl->width, impl->height });
+	activateStack.emplace(
+	    Active{ .activate = std::move(activate), .width = impl->width, .height = impl->height });
 	activateStack.top().activate();
 	return Context([this, savedProjection]() {
 		impl->resolve(); // so that it's drawn as it's been drawn into

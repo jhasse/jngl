@@ -7,6 +7,8 @@
 
 #include "../sdl.hpp"
 
+#include <cstdint>
+
 namespace jngl {
 
 class SdlController : public Controller {
@@ -30,7 +32,7 @@ private:
 	SDL_Gamepad* gameController = nullptr;
 	SDL_Haptic* haptic = nullptr;
 
-	enum class Model {
+	enum class Model : uint8_t {
 		XBOX,
 		XBOX_WIRED,
 		DS4,

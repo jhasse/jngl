@@ -148,7 +148,7 @@ jobs:
     - name: Put the Vulkan SDK's DLLs on PATH
       run: echo "$env:VULKAN_SDK\Bin" >> $env:GITHUB_PATH
     - name: Install cja
-      run: pip install git+https://github.com/jhasse/cja
+      run: pip install cja
     - name: Build
       run: cja build -Bbuild-d3d12 --release -DJNGL_D3D12=1
     - name: Unittest

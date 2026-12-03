@@ -117,7 +117,8 @@ public:
 			useShader = !useShader;
 			if (!shaderProgram) {
 #ifdef JNGL_PRECOMPILED_SHADERS
-				// Direct3D 12 and Metal can't compile it at runtime, see jngl_compile_shaders()
+				// Vulkan, Direct3D 12 and Metal don't compile it at runtime, see
+				// jngl_compile_shaders()
 				shaderProgram = std::make_unique<jngl::ShaderProgram>(example_shaders::blur);
 #else
 				fragmentShader = std::make_unique<jngl::Shader>(std::ifstream("blur.frag"),

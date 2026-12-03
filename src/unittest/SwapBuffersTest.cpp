@@ -4,6 +4,7 @@
 #include "../main.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <jngl.hpp>
 
 namespace {
@@ -14,8 +15,8 @@ int pixel(const int x, const int y) {
 	const auto pixels = jngl::readPixels();
 	const int width = jngl::getWindowWidth();
 	const int fromBottom = jngl::getWindowHeight() - 1 - y;
-	return static_cast<int>(pixels.at(static_cast<size_t>(fromBottom * width + x) * 3) * 255.f +
-	                        .5f);
+	return static_cast<int>(
+	    std::lround(pixels.at(static_cast<size_t>(fromBottom * width + x) * 3) * 255.f));
 }
 
 } // namespace

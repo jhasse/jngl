@@ -91,7 +91,8 @@ option(JNGL_TRACE "Enable tracing for debugging purposes" OFF)
 # OpenGL/GLES backend. When ON an additional Vulkan backend is compiled in and
 # used at runtime instead. Currently only implemented for the desktop SDL3
 # platform (Linux, Windows and macOS) and Android 9+; see src/vulkan/. Building
-# for Android also needs a C++ compiler and shaderc for the machine that builds.
+# it requires shaderc for its shader compiler, which runs on the machine that
+# builds, so building for Android also needs a C++ compiler for that.
 option(JNGL_VULKAN "Use the Vulkan renderer backend instead of OpenGL" OFF)
 
 # Direct3D 12 renderer backend, like JNGL_VULKAN. Only for the SDL3 platform on
@@ -501,23 +502,20 @@ if(JNGL_METAL)
 endif()
 
 if(JNGL_VULKAN OR JNGL_D3D12 OR JNGL_METAL)
-	# jngl-shaderc compiles GLSL to SPIR-V with shaderc, which the Vulkan backend also does at
-	# runtime for user-defined jngl::Shader programs, except on Android. When building for Android
-	# or iOS only jngl-shaderc, which is built for the machine that's building, needs it.
+	# jngl-shaderc compiles GLSL to SPIR-V with shaderc, at build time only, so JNGL itself doesn't
+	# need it. When building for Android or iOS, jngl-shaderc is built for the machine that's
+	# building, which looks for it then.
 	if(NOT ANDROID AND NOT IOS)
 		include(shaderc)
 	endif()
-	file(GLOB SPIRV_SRC src/spirv/*.cpp)
 
 	# Everything's drawn through GpuBackend.hpp instead of OpenGL
 	target_compile_definitions(jngl PUBLIC JNGL_GPU_BACKEND)
-	# Direct3D 12, Metal and Vulkan on Android can't compile GLSL at runtime, so their
-	# ShaderPrograms are only created from what jngl_compile_shaders() compiled at build time, see
-	# ShaderBytecode.hpp
-	if(JNGL_D3D12 OR JNGL_METAL OR ANDROID)
-		set(JNGL_PRECOMPILED_SHADERS ON)
-		target_compile_definitions(jngl PUBLIC JNGL_PRECOMPILED_SHADERS)
-	endif()
+	# None of them compile GLSL at runtime (Vulkan would need shaderc for it where the game runs),
+	# so their ShaderPrograms are only created from what jngl_compile_shaders() compiled at build
+	# time, see ShaderBytecode.hpp
+	set(JNGL_PRECOMPILED_SHADERS ON)
+	target_compile_definitions(jngl PUBLIC JNGL_PRECOMPILED_SHADERS)
 	target_include_directories(jngl PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 	# What's the same for both of them
 	file(GLOB GPU_SRC src/gpu/*.cpp)
@@ -603,11 +601,10 @@ endif()
 # jngl_compile_shaders(<output.hpp> <namespace> <name>=[<vertex>,]<fragment>...)
 #
 # Compiles the GLSL of ShaderPrograms at build time for the Vulkan, the Direct3D 12 or the Metal
-# renderer, the latter two of which can't compile it at runtime (nor Vulkan on Android), into
-# <output.hpp> with a jngl::ShaderBytecode for each in <namespace>, see
-# src/jngl/ShaderBytecode.hpp. Without a vertex shader, a program uses Sprite::vertexShader(). The
-# paths are relative to the current source directory. Also needs a target that depends on
-# <output.hpp>, e.g. add_custom_target(... DEPENDS <output.hpp>).
+# renderer, none of which compile it at runtime, into <output.hpp> with a jngl::ShaderBytecode for
+# each in <namespace>, see src/jngl/ShaderBytecode.hpp. Without a vertex shader, a program uses
+# Sprite::vertexShader(). The paths are relative to the current source directory. Also needs a
+# target that depends on <output.hpp>, e.g. add_custom_target(... DEPENDS <output.hpp>).
 function(jngl_compile_shaders output namespace)
 	get_property(format GLOBAL PROPERTY JNGL_BYTECODE_FORMAT)
 	if(NOT format)
@@ -658,17 +655,9 @@ if(JNGL_VULKAN)
 	if(ANDROID)
 		target_link_libraries(jngl PRIVATE vulkan)
 		target_compile_definitions(jngl PRIVATE VK_USE_PLATFORM_ANDROID_KHR)
-		# shaderc isn't part of the NDK, so jngl::Shader programs can only be compiled at build time
-		# there, see jngl_compile_shaders()
 	else()
 		find_package(Vulkan REQUIRED)
 		target_link_libraries(jngl PRIVATE Vulkan::Vulkan)
-
-		# For user-defined jngl::Shader programs, which can also be compiled at runtime
-		target_sources(jngl PRIVATE ${SPIRV_SRC})
-		target_include_directories(jngl PRIVATE ${SHADERC_INCLUDE_DIR})
-		target_link_libraries(jngl PRIVATE ${SHADERC_LIBRARY})
-		target_compile_definitions(jngl PRIVATE ${JNGL_SHADERC_DEFINITIONS})
 	endif()
 
 	file(GLOB VULKAN_SRC src/vulkan/*.cpp)
