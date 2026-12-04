@@ -15,8 +15,9 @@
 #include "TargetConditionals.h"
 #endif
 
-#if !defined(JNGL_MAIN_BEGIN)
-	#if defined(ANDROID)
+// clang-format off
+#ifndef JNGL_MAIN_BEGIN
+	#ifdef ANDROID
 		#include <android_native_app_glue.h>
 
 		namespace jngl {
