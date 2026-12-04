@@ -1,4 +1,6 @@
 ---
+# cert-dcl03-c, hicpp-static-assert and misc-static-assert are disabled because they flag every
+# assert() with glibc 2.44 or newer, see https://github.com/llvm/llvm-project/issues/213560
 Checks: '
        ,*,
        ,-altera-id-dependent-backward-branch,
@@ -11,6 +13,7 @@ Checks: '
        ,-bugprone-exception-escape,
        ,-bugprone-reserved-identifier,
        ,-bugprone-switch-missing-default-case,
+       ,-cert-dcl03-c,
        ,-cert-dcl37-c,
        ,-cert-dcl51-cpp,
        ,-cert-err33-c,
@@ -50,6 +53,7 @@ Checks: '
        ,-hicpp-no-array-decay,
        ,-hicpp-signed-bitwise,
        ,-hicpp-special-member-functions,
+       ,-hicpp-static-assert,
        ,-hicpp-uppercase-literal-suffix,
        ,-hicpp-vararg,
        ,-llvm-header-guard,
@@ -64,6 +68,7 @@ Checks: '
        ,-misc-no-recursion,
        ,-misc-non-private-member-variables-in-classes,
        ,-misc-override-with-different-visibility,
+       ,-misc-static-assert,
        ,-misc-use-internal-linkage,
        ,-modernize-avoid-c-arrays,
        ,-modernize-use-nodiscard,
