@@ -3,6 +3,7 @@
 #include "sdl.hpp"
 
 #include "../audio.hpp"
+#include "../opengl.hpp"
 
 #include <cassert>
 #include <csignal>
@@ -40,6 +41,15 @@ SDL::~SDL() {
 	// been used before the first window was shown, Audio is older than this Singleton and would
 	// be destroyed after it, i.e. free its (by then dangling) SDL_AudioStream again.
 	Audio::destroy();
+#ifndef JNGL_GPU_BACKEND
+	if (SDL_GL_GetCurrentContext()) {
+		// SDL_Quit() destroys the OpenGL context, which flushes what has been drawn last, and
+		// closes the display right after it. Mesa's llvmpipe then sometimes deadlocks, because its
+		// rasterizer threads are told to exit while they're still being woken up for that last
+		// scene, see https://github.com/jhasse/jngl/issues/121
+		glFinish();
+	}
+#endif
 	SDL_Quit();
 }
 void SDL::setHint(const char* name, bool value) {
