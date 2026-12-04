@@ -9,22 +9,24 @@
 #include "spriteimpl.hpp"
 
 #include <cassert>
-#include <cmath>
+#include <numbers>
 
 namespace jngl {
 
 ShaderCache::ShaderCache() {
-	using namespace builtin_shaders;
-	const Shader vertexShader(coloredVertex, Shader::Type::VERTEX, coloredVertexGles2);
-	const Shader fragmentShader(coloredFragment, Shader::Type::FRAGMENT, coloredFragmentGles2);
+	const Shader vertexShader(builtin_shaders::coloredVertex, Shader::Type::VERTEX,
+	                          builtin_shaders::coloredVertexGles2);
+	const Shader fragmentShader(builtin_shaders::coloredFragment, Shader::Type::FRAGMENT,
+	                            builtin_shaders::coloredFragmentGles2);
 	simpleShaderProgram = std::make_unique<ShaderProgram>(vertexShader, fragmentShader);
 	simpleModelviewUniform = simpleShaderProgram->getUniformLocation("modelview");
 	simpleColorUniform = simpleShaderProgram->getUniformLocation("color");
 
 	{
-		const Shader rrVertexShader(roundedVertex, Shader::Type::VERTEX, roundedVertexGles2);
-		const Shader rrFragmentShader(roundedFragment, Shader::Type::FRAGMENT,
-		                              roundedFragmentGles2);
+		const Shader rrVertexShader(builtin_shaders::roundedVertex, Shader::Type::VERTEX,
+		                            builtin_shaders::roundedVertexGles2);
+		const Shader rrFragmentShader(builtin_shaders::roundedFragment, Shader::Type::FRAGMENT,
+		                              builtin_shaders::roundedFragmentGles2);
 		roundedRectShaderProgram =
 		    std::make_unique<ShaderProgram>(rrVertexShader, rrFragmentShader);
 		roundedRectModelviewUniform = roundedRectShaderProgram->getUniformLocation("modelview");
@@ -35,9 +37,10 @@ ShaderCache::ShaderCache() {
 
 	{
 		textureVertexShader =
-		    std::make_unique<Shader>(texturedVertex, Shader::Type::VERTEX, texturedVertexGles2);
-		const Shader fragmentShader(texturedFragment, Shader::Type::FRAGMENT,
-		                            texturedFragmentGles2);
+		    std::make_unique<Shader>(builtin_shaders::texturedVertex, Shader::Type::VERTEX,
+		                             builtin_shaders::texturedVertexGles2);
+		const Shader fragmentShader(builtin_shaders::texturedFragment, Shader::Type::FRAGMENT,
+		                            builtin_shaders::texturedFragmentGles2);
 		textureShaderProgram =
 		    std::make_unique<ShaderProgram>(*textureVertexShader, fragmentShader);
 		shaderLerpColorUniform = textureShaderProgram->getUniformLocation("lerpColor");
@@ -103,7 +106,7 @@ void ShaderCache::drawTriangle(const Mat3& modelview, Rgba color) {
 	opengl::bindVertexArray(opengl::vaoStream);
 	auto tmp = useSimpleShaderProgram(modelview, color);
 	const float vertexes[] = {
-		0, -1, -std::sqrt(3.f) / 2, 0.5, std::sqrt(3.f) / 2, 0.5,
+		0, -1, -std::numbers::sqrt3_v<float> / 2, 0.5, std::numbers::sqrt3_v<float> / 2, 0.5,
 	};
 	glBindBuffer(GL_ARRAY_BUFFER, opengl::vboStream); // VAO does NOT save the VBO binding
 	// STREAM because we're using the buffer only once

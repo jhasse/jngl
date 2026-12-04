@@ -152,7 +152,7 @@ TEST_CASE("FrameBuffer clears without draws survive empty nested targets") {
 			const auto context = fb.use(); // no draws or clear this time
 		}
 		fb.draw(-160, -35);
-		CHECK(jngl::readPixels().at((35 * 320 + 160) * 3) < 0.01f);
+		CHECK(jngl::readPixels().at(static_cast<size_t>(35 * 320 + 160) * 3) < 0.01f);
 
 		// A scissored clear must preserve the rest, even before the first draw in a target.
 		{
@@ -162,9 +162,9 @@ TEST_CASE("FrameBuffer clears without draws survive empty nested targets") {
 		}
 		fb.draw(-160, -35);
 		const auto pixels = jngl::readPixels();
-		CHECK(pixels.at((35 * 320 + 160) * 3) > 0.99f);
-		CHECK(pixels.at((35 * 320 + 100) * 3) < 0.01f);
-		CHECK(pixels.at((35 * 320 + 220) * 3) < 0.01f);
+		CHECK(pixels.at(static_cast<size_t>(35 * 320 + 160) * 3) > 0.99f);
+		CHECK(pixels.at(static_cast<size_t>(35 * 320 + 100) * 3) < 0.01f);
+		CHECK(pixels.at(static_cast<size_t>(35 * 320 + 220) * 3) < 0.01f);
 	}
 }
 
@@ -197,10 +197,10 @@ TEST_CASE("FrameBuffer texture filters apply to each draw") {
 		jngl::drawRect(jngl::modelview().translate({ -1, -.5f }), { 1, 1 }, 0x000000_rgb);
 	}
 	fb.draw(jngl::Mat3().scale(80, 40));
-	const float defaultEdge = jngl::readPixels().at((35 * 320 + 150) * 3);
+	const float defaultEdge = jngl::readPixels().at(static_cast<size_t>(35 * 320 + 150) * 3);
 	const auto edge = [&](const jngl::TextureFilter filter) {
 		fb.draw(jngl::Mat3().scale(80, 40), filter);
-		return jngl::readPixels().at((35 * 320 + 150) * 3);
+		return jngl::readPixels().at(static_cast<size_t>(35 * 320 + 150) * 3);
 	};
 	CHECK(edge(jngl::TextureFilter::NearestNeighbor) < 0.01f);
 	const float blended = edge(jngl::TextureFilter::Bilinear);
@@ -208,7 +208,8 @@ TEST_CASE("FrameBuffer texture filters apply to each draw") {
 	CHECK(blended < 0.8f);
 	CHECK(edge(jngl::TextureFilter::NearestNeighbor) < 0.01f);
 	fb.draw(jngl::Mat3().scale(80, 40));
-	CHECK(std::abs(jngl::readPixels().at((35 * 320 + 150) * 3) - defaultEdge) < 0.01f);
+	CHECK(std::abs(jngl::readPixels().at(static_cast<size_t>(35 * 320 + 150) * 3) - defaultEdge) <
+	      0.01f);
 }
 
 TEST_CASE("FrameBufferScale") {
