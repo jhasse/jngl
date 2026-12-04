@@ -50,11 +50,18 @@ Widget* Container::addWidget(std::unique_ptr<Widget> w) {
 }
 
 void Container::removeWidget(Widget* const widget) {
-	if (iterating == 0) {
-		std::erase_if(widgets,
-		              [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; });
+	const auto isWidget = [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; };
+	// needToAdd is never iterated over while Widgets are stepped, so we can always erase from it:
+	if (std::erase_if(needToAdd, isWidget) > 0) {
+		return;
 	}
-	needToRemove.insert(widget);
+	if (iterating == 0) {
+		std::erase_if(widgets, isWidget);
+	} else {
+		// Only remember Widgets that are still alive: The pointer of a destroyed Widget would
+		// also match a new Widget that happens to get the same address.
+		needToRemove.insert(widget);
+	}
 }
 
 } // namespace jngl
