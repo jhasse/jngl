@@ -2,15 +2,13 @@
 // For conditions of distribution and use, see copyright notice in LICENSE.txt
 #include "sdl.hpp"
 
+#include "../audio.hpp"
+
 #include <cassert>
 #include <csignal>
 #include <stdexcept>
 
 namespace jngl {
-
-namespace {
-bool gIssue121Workaround = false;
-} // namespace
 
 void sdlInit(const SDL_InitFlags flags) {
 #ifndef __EMSCRIPTEN__
@@ -26,10 +24,6 @@ void sdlInit(const SDL_InitFlags flags) {
 }
 
 SDL::SDL() {
-	if (gIssue121Workaround) {
-		return; // FIXME: Workaround for https://github.com/jhasse/jngl/issues/121
-	}
-	gIssue121Workaround = true;
 	sdlInit(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
 	setHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, true);
 	setHint(SDL_HINT_MOUSE_TOUCH_EVENTS, false);
@@ -42,8 +36,11 @@ SDL::SDL() {
 #endif
 }
 SDL::~SDL() {
-	// FIXME: Workaround for https://github.com/jhasse/jngl/issues/121
-	// SDL_Quit();
+	// SDL_Quit() also shuts down SDL's audio subsystem and frees all of its streams. If audio has
+	// been used before the first window was shown, Audio is older than this Singleton and would
+	// be destroyed after it, i.e. free its (by then dangling) SDL_AudioStream again.
+	Audio::destroy();
+	SDL_Quit();
 }
 void SDL::setHint(const char* name, bool value) {
 	[[maybe_unused]] const auto result = SDL_SetHint(name, value ? "1" : "0");
