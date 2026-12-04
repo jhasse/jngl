@@ -6,8 +6,6 @@
 #include "Widget.hpp"
 #include "matrix.hpp"
 
-#include <algorithm>
-
 namespace jngl {
 
 void Container::step() {
@@ -30,10 +28,8 @@ void Container::step() {
 		}
 	}
 	for (const auto widget : needToRemove) {
-		widgets.erase(std::remove_if(
-		                  widgets.begin(), widgets.end(),
-		                  [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; }),
-		              widgets.end());
+		std::erase_if(widgets,
+		              [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; });
 	}
 	needToRemove.clear();
 }
@@ -55,10 +51,8 @@ Widget* Container::addWidget(std::unique_ptr<Widget> w) {
 
 void Container::removeWidget(Widget* const widget) {
 	if (iterating == 0) {
-		widgets.erase(std::remove_if(
-		                  widgets.begin(), widgets.end(),
-		                  [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; }),
-		              widgets.end());
+		std::erase_if(widgets,
+		              [widget](const std::unique_ptr<Widget>& p) { return p.get() == widget; });
 	}
 	needToRemove.insert(widget);
 }
