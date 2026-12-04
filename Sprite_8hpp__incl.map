@@ -1,25 +1,27 @@
 <map id="jngl/Sprite.hpp" name="jngl/Sprite.hpp">
-<area shape="rect" id="Node000001" title="Contains jngl::Sprite class and related functions." alt="" coords="495,5,636,31"/>
+<area shape="rect" id="Node000001" title="Contains jngl::Sprite class and related functions." alt="" coords="535,5,676,31"/>
 <area shape="rect" id="Node000002" href="$Drawable_8hpp.html" title="Contains jngl::Drawable class." alt="" coords="5,79,123,105"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="494,32,142,82,138,82,138,77,141,76,494,27"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="534,31,142,82,138,82,138,77,141,76,534,26"/>
 <area shape="rect" id="Node000003" href="$Vec2_8hpp.html" title="Contains jngl::Vec2 class." alt="" coords="67,153,152,178"/>
-<area shape="poly" id="edge20_Node000001_Node000003" title=" " alt="" coords="495,28,324,47,243,62,187,81,152,109,126,141,122,138,148,105,184,77,242,57,323,42,494,22"/>
+<area shape="poly" id="edge20_Node000001_Node000003" title=" " alt="" coords="535,26,343,45,251,61,214,70,187,81,152,109,126,141,122,138,148,105,184,77,212,65,250,55,343,40,534,21"/>
 <area shape="rect" id="Node000006" href="$Finally_8hpp.html" title="Contains jngl::Finally class." alt="" coords="197,79,307,105"/>
-<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="512,34,321,78,320,72,511,29"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="546,34,322,79,321,74,544,29"/>
 <area shape="rect" id="Node000008" href="$Rgb_8hpp.html" title="Contains jngl::Rgb class." alt="" coords="488,153,565,178"/>
-<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="565,32,536,138,531,137,560,31"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="593,33,572,54,553,80,541,110,533,138,528,137,536,108,548,78,568,51,589,29"/>
 <area shape="rect" id="Node000011" href="$Rgba_8hpp.html" title="Contains jngl::Rgba class." alt="" coords="563,79,648,105"/>
-<area shape="poly" id="edge11_Node000001_Node000011" title=" " alt="" coords="574,30,594,64,589,67,570,33"/>
+<area shape="poly" id="edge11_Node000001_Node000011" title=" " alt="" coords="608,31,608,63,603,63,603,31"/>
 <area shape="rect" id="Node000012" href="$ShaderProgram_8hpp.html" title="Contains jngl::ShaderProgram class." alt="" coords="331,79,488,105"/>
-<area shape="poly" id="edge14_Node000001_Node000012" title=" " alt="" coords="540,34,451,75,449,70,538,29"/>
+<area shape="poly" id="edge14_Node000001_Node000012" title=" " alt="" coords="573,34,458,76,456,71,571,29"/>
 <area shape="rect" id="Node000015" href="$TextureFilter_8hpp.html" title="Contains jngl::TextureFilter." alt="" coords="641,153,799,178"/>
-<area shape="poly" id="edge18_Node000001_Node000015" title=" " alt="" coords="591,29,626,50,662,77,688,107,708,138,704,141,684,110,658,81,623,54,589,34"/>
+<area shape="poly" id="edge18_Node000001_Node000015" title=" " alt="" coords="619,30,662,77,706,138,702,141,658,81,615,33"/>
 <area shape="rect" id="Node000016" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/future.html" title=" " alt="" coords="723,79,792,105"/>
-<area shape="poly" id="edge21_Node000001_Node000016" title=" " alt="" coords="599,29,711,71,710,76,597,34"/>
-<area shape="rect" id="Node000017" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/optional.html" title=" " alt="" coords="816,79,901,105"/>
-<area shape="poly" id="edge22_Node000001_Node000017" title=" " alt="" coords="616,29,801,74,800,79,614,34"/>
-<area shape="rect" id="Node000018" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/vector.html" title=" " alt="" coords="925,79,995,105"/>
-<area shape="poly" id="edge23_Node000001_Node000018" title=" " alt="" coords="637,27,761,48,911,76,910,81,760,53,636,33"/>
+<area shape="poly" id="edge21_Node000001_Node000016" title=" " alt="" coords="632,29,719,70,716,74,630,34"/>
+<area shape="rect" id="Node000017" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/string_view.html" title=" " alt="" coords="816,79,925,105"/>
+<area shape="poly" id="edge22_Node000001_Node000017" title=" " alt="" coords="651,29,812,72,810,77,650,34"/>
+<area shape="rect" id="Node000018" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/optional.html" title=" " alt="" coords="949,79,1035,105"/>
+<area shape="poly" id="edge23_Node000001_Node000018" title=" " alt="" coords="677,29,935,76,934,81,676,34"/>
+<area shape="rect" id="Node000019" href="/__w/jngl/jngl/doc/cppreference-doxygen-web.tag.xml$cpp/header/vector.html" title=" " alt="" coords="1059,79,1128,105"/>
+<area shape="poly" id="edge24_Node000001_Node000019" title=" " alt="" coords="677,24,841,44,1044,76,1043,81,840,49,676,29"/>
 <area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="74,103,96,138,91,141,69,106"/>
 <area shape="rect" id="Node000004" title=" " alt="" coords="27,226,192,252"/>
 <area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="112,179,112,211,107,211,107,179"/>

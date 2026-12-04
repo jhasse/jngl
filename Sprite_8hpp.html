@@ -113,12 +113,13 @@ $(function(){ initResizable(false); });
 <code>#include &quot;<a class="el" href="TextureFilter_8hpp_source.html">TextureFilter.hpp</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="Vec2_8hpp_source.html">Vec2.hpp</a>&quot;</code><br />
 <code>#include &lt;<a class="elRef" href="http://en.cppreference.com/w/cpp/header/future.html">future</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="http://en.cppreference.com/w/cpp/header/string_view.html">string_view</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="http://en.cppreference.com/w/cpp/header/optional.html">optional</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="http://en.cppreference.com/w/cpp/header/vector.html">vector</a>&gt;</code><br />
 </div><div class="textblock"><div class="dynheader">
 Include dependency graph for Sprite.hpp:</div>
 <div class="dyncontent">
-<div class="center"><iframe scrolling="no" frameborder="0" src="Sprite_8hpp__incl.svg" width="1000" height="258"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
+<div class="center"><iframe scrolling="no" frameborder="0" src="Sprite_8hpp__incl.svg" width="1134" height="258"><p><b>This browser is not able to show SVG: try Firefox, Chrome, Safari, or Opera instead.</b></p></iframe></div>
 </div>
 </div><div class="textblock"><div class="dynheader">
 This graph shows which files directly or indirectly include this file:</div>
@@ -163,24 +164,24 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a3f6473f335a52bc63a07947ee5c86513" id="r_a3f6473f335a52bc63a07947ee5c86513"><td class="memItemLeft" align="right" valign="top"><a id="a3f6473f335a52bc63a07947ee5c86513" name="a3f6473f335a52bc63a07947ee5c86513"></a>
-void&#160;</td><td class="memItemRight" valign="bottom"><b>draw</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename, double x, double y)</td></tr>
-<tr class="separator:a3f6473f335a52bc63a07947ee5c86513"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a921d4c4f4156d43fbec9a45737038b50" id="r_a921d4c4f4156d43fbec9a45737038b50"><td class="memTemplParams" colspan="2">template&lt;class Vect &gt; </td></tr>
-<tr class="memitem:a921d4c4f4156d43fbec9a45737038b50"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespacejngl.html#a921d4c4f4156d43fbec9a45737038b50">draw</a> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename, Vect pos)</td></tr>
-<tr class="separator:a921d4c4f4156d43fbec9a45737038b50"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a59bf57d562a77318d562ab15d017de5d" id="r_a59bf57d562a77318d562ab15d017de5d"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classjngl_1_1Finally.html">Finally</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacejngl.html#a59bf57d562a77318d562ab15d017de5d">load</a> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename)</td></tr>
-<tr class="memdesc:a59bf57d562a77318d562ab15d017de5d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a thread to load <em>filename</em> and returns a <a class="el" href="classjngl_1_1Finally.html" title="Helper class which calls a function when being destroyed.">Finally</a> which will join it.  <br /></td></tr>
-<tr class="separator:a59bf57d562a77318d562ab15d017de5d"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a37028853929bf065a8abff35e84cee68" id="r_a37028853929bf065a8abff35e84cee68"><td class="memItemLeft" align="right" valign="top"><a id="a37028853929bf065a8abff35e84cee68" name="a37028853929bf065a8abff35e84cee68"></a>
-void&#160;</td><td class="memItemRight" valign="bottom"><b>unload</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename)</td></tr>
-<tr class="separator:a37028853929bf065a8abff35e84cee68"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad6ceeffdb1560f559bab09fd14d23ef1" id="r_ad6ceeffdb1560f559bab09fd14d23ef1"><td class="memItemLeft" align="right" valign="top"><a id="ad6ceeffdb1560f559bab09fd14d23ef1" name="ad6ceeffdb1560f559bab09fd14d23ef1"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>draw</b> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename, double x, double y)</td></tr>
+<tr class="separator:ad6ceeffdb1560f559bab09fd14d23ef1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a32f60b0a5205f096b551b58f8b6efc86" id="r_a32f60b0a5205f096b551b58f8b6efc86"><td class="memTemplParams" colspan="2">template&lt;class Vect &gt; </td></tr>
+<tr class="memitem:a32f60b0a5205f096b551b58f8b6efc86"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespacejngl.html#a32f60b0a5205f096b551b58f8b6efc86">draw</a> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename, Vect pos)</td></tr>
+<tr class="separator:a32f60b0a5205f096b551b58f8b6efc86"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a49f46ea8d091b2df6fb5ab42edc7db80" id="r_a49f46ea8d091b2df6fb5ab42edc7db80"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classjngl_1_1Finally.html">Finally</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacejngl.html#a49f46ea8d091b2df6fb5ab42edc7db80">load</a> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename)</td></tr>
+<tr class="memdesc:a49f46ea8d091b2df6fb5ab42edc7db80"><td class="mdescLeft">&#160;</td><td class="mdescRight">Starts a thread to load <em>filename</em> and returns a <a class="el" href="classjngl_1_1Finally.html" title="Helper class which calls a function when being destroyed.">Finally</a> which will join it.  <br /></td></tr>
+<tr class="separator:a49f46ea8d091b2df6fb5ab42edc7db80"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8f61454f7ea3b83ed126b0354b076375" id="r_a8f61454f7ea3b83ed126b0354b076375"><td class="memItemLeft" align="right" valign="top"><a id="a8f61454f7ea3b83ed126b0354b076375" name="a8f61454f7ea3b83ed126b0354b076375"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>unload</b> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename)</td></tr>
+<tr class="separator:a8f61454f7ea3b83ed126b0354b076375"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa8d05b5034c7bff65d89d83da7733951" id="r_aa8d05b5034c7bff65d89d83da7733951"><td class="memItemLeft" align="right" valign="top"><a id="aa8d05b5034c7bff65d89d83da7733951" name="aa8d05b5034c7bff65d89d83da7733951"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>unloadAll</b> ()</td></tr>
 <tr class="separator:aa8d05b5034c7bff65d89d83da7733951"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ad4d7070816b131bc4a50958647989cd6" id="r_ad4d7070816b131bc4a50958647989cd6"><td class="memItemLeft" align="right" valign="top"><a id="ad4d7070816b131bc4a50958647989cd6" name="ad4d7070816b131bc4a50958647989cd6"></a>
-void&#160;</td><td class="memItemRight" valign="bottom"><b>drawClipped</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename, double xposition, double yposition, float xstart, float xend, float ystart, float yend)</td></tr>
-<tr class="separator:ad4d7070816b131bc4a50958647989cd6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1bdfbfc9adac8ea95141a8339671ae58" id="r_a1bdfbfc9adac8ea95141a8339671ae58"><td class="memItemLeft" align="right" valign="top"><a id="a1bdfbfc9adac8ea95141a8339671ae58" name="a1bdfbfc9adac8ea95141a8339671ae58"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>drawClipped</b> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename, double xposition, double yposition, float xstart, float xend, float ystart, float yend)</td></tr>
+<tr class="separator:a1bdfbfc9adac8ea95141a8339671ae58"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a042c2a931ba446be64ae074a354d9bae" id="r_a042c2a931ba446be64ae074a354d9bae"><td class="memItemLeft" align="right" valign="top"><a id="a042c2a931ba446be64ae074a354d9bae" name="a042c2a931ba446be64ae074a354d9bae"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>setSpriteColor</b> (unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha)</td></tr>
 <tr class="separator:a042c2a931ba446be64ae074a354d9bae"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -204,12 +205,12 @@ void&#160;</td><td class="memItemRight" valign="bottom"><b>pushSpriteAlpha</b> (
 <tr class="memitem:a112ca742125291d15f0f79da2bc27f5a" id="r_a112ca742125291d15f0f79da2bc27f5a"><td class="memItemLeft" align="right" valign="top"><a id="a112ca742125291d15f0f79da2bc27f5a" name="a112ca742125291d15f0f79da2bc27f5a"></a>
 void&#160;</td><td class="memItemRight" valign="bottom"><b>popSpriteAlpha</b> ()</td></tr>
 <tr class="separator:a112ca742125291d15f0f79da2bc27f5a"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ac3fbd44259035640b79cbe55e7432dd7" id="r_ac3fbd44259035640b79cbe55e7432dd7"><td class="memItemLeft" align="right" valign="top"><a id="ac3fbd44259035640b79cbe55e7432dd7" name="ac3fbd44259035640b79cbe55e7432dd7"></a>
-int&#160;</td><td class="memItemRight" valign="bottom"><b>getWidth</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename)</td></tr>
-<tr class="separator:ac3fbd44259035640b79cbe55e7432dd7"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a7ff4a76231e8d6b2b59dbbd3048d9ab4" id="r_a7ff4a76231e8d6b2b59dbbd3048d9ab4"><td class="memItemLeft" align="right" valign="top"><a id="a7ff4a76231e8d6b2b59dbbd3048d9ab4" name="a7ff4a76231e8d6b2b59dbbd3048d9ab4"></a>
-int&#160;</td><td class="memItemRight" valign="bottom"><b>getHeight</b> (const <a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string.html">std::string</a> &amp;filename)</td></tr>
-<tr class="separator:a7ff4a76231e8d6b2b59dbbd3048d9ab4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab8bae3f89649a4cc88d1612bda9246af" id="r_ab8bae3f89649a4cc88d1612bda9246af"><td class="memItemLeft" align="right" valign="top"><a id="ab8bae3f89649a4cc88d1612bda9246af" name="ab8bae3f89649a4cc88d1612bda9246af"></a>
+int&#160;</td><td class="memItemRight" valign="bottom"><b>getWidth</b> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename)</td></tr>
+<tr class="separator:ab8bae3f89649a4cc88d1612bda9246af"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acfae6cf8b025e10bcadd322195a8572c" id="r_acfae6cf8b025e10bcadd322195a8572c"><td class="memItemLeft" align="right" valign="top"><a id="acfae6cf8b025e10bcadd322195a8572c" name="acfae6cf8b025e10bcadd322195a8572c"></a>
+int&#160;</td><td class="memItemRight" valign="bottom"><b>getHeight</b> (<a class="elRef" href="http://en.cppreference.com/w/cpp/string/basic_string_view.html">std::string_view</a> filename)</td></tr>
+<tr class="separator:acfae6cf8b025e10bcadd322195a8572c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adf79749e69f86b52c66dfb3ee7d4bf0b" id="r_adf79749e69f86b52c66dfb3ee7d4bf0b"><td class="memItemLeft" align="right" valign="top"><a id="adf79749e69f86b52c66dfb3ee7d4bf0b" name="adf79749e69f86b52c66dfb3ee7d4bf0b"></a>
 <a class="el" href="classjngl_1_1Finally.html">Finally</a>&#160;</td><td class="memItemRight" valign="bottom"><b>disableBlending</b> ()</td></tr>
 <tr class="separator:adf79749e69f86b52c66dfb3ee7d4bf0b"><td class="memSeparator" colspan="2">&#160;</td></tr>
