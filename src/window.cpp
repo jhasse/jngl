@@ -641,7 +641,7 @@ bool Window::isMultitouch() const {
 	return multitouch;
 }
 
-#if !defined(ANDROID) && !defined(IOS)
+#ifdef JNGL_WINAPI
 std::vector<Vec2> Window::getTouchPositions() const { // NOLINT
 	return {};
 }
