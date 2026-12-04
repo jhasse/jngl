@@ -9,7 +9,7 @@ cache:
 linux:
   parallel:
     matrix:
-      - VERSION: ['43', '44', 'latest']
+      - VERSION: ['44', '45', 'latest']
   image: fedora:$VERSION
   rules:
   - if: '$VERSION == "latest"'
@@ -45,7 +45,7 @@ linux:
 mingw:
   parallel:
     matrix:
-      - VERSION: ['43', '44', 'latest']
+      - VERSION: ['44', '45', 'latest']
   image: fedora:$VERSION
   rules:
   - if: '$VERSION == "latest"'
