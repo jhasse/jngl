@@ -4,7 +4,6 @@
 
 #include "../windowptr.hpp"
 
-#include <algorithm>
 #include <optional>
 
 namespace jngl {
@@ -73,7 +72,7 @@ TextInputSession::~TextInputSession() {
 		return;
 	}
 	const bool wasActive = !stack.empty() && stack.back() == impl.get();
-	stack.erase(std::remove(stack.begin(), stack.end(), impl.get()), stack.end());
+	std::erase(stack, impl.get());
 	if (wasActive) {
 		applyActive();
 	}
