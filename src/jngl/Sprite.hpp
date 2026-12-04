@@ -13,6 +13,7 @@
 #include "Vec2.hpp"
 
 #include <future>
+#include <string_view>
 #include <optional>
 #include <vector>
 
@@ -66,12 +67,12 @@ public:
 
 	/// \deprecated Use Loader instead
 	/// \param mipmap Generate mipmaps for minification. See Sprite(const ImageData&, double, ...).
-	explicit Sprite(const std::string& filename, LoadType loadType = LoadType::NORMAL,
+	explicit Sprite(std::string_view filename, LoadType loadType = LoadType::NORMAL,
 	                bool mipmap = false);
 
 	/// \deprecated Use Loader instead
 	/// \param mipmap Generate mipmaps for minification. See Sprite(const ImageData&, double, ...).
-	explicit Sprite(const std::string& filename, bool mipmap);
+	explicit Sprite(std::string_view filename, bool mipmap);
 
 	/// Does nothing
 	void step();
@@ -335,10 +336,10 @@ public:
 private:
 	void enableMipmaps();
 	static void cleanUpRowPointers(std::vector<unsigned char*>& buf);
-	void loadTexture(int scaledWidth, int scaledHeight, const std::string& filename, bool halfLoad,
+	void loadTexture(int scaledWidth, int scaledHeight, std::string_view filename, bool halfLoad,
 	                 unsigned int format, const unsigned char* const* rowPointers,
 	                 const unsigned char* data = nullptr, bool mipmap = false);
-	Finally LoadPNG(const std::string& filename, FILE* fp, bool halfLoad, bool mipmap);
+	Finally LoadPNG(std::string_view filename, FILE* fp, bool halfLoad, bool mipmap);
 	struct BMPHeader {
 		unsigned int dataOffset;
 		unsigned int headerSize;
@@ -349,9 +350,9 @@ private:
 		unsigned int compression;
 		unsigned int dataSize;
 	};
-	Finally LoadBMP(const std::string& filename, FILE* fp, bool halfLoad, bool mipmap);
+	Finally LoadBMP(std::string_view filename, FILE* fp, bool halfLoad, bool mipmap);
 #ifndef NOWEBP
-	Finally LoadWebP(const std::string& filename, FILE* file, bool halfLoad, bool mipmap);
+	Finally LoadWebP(std::string_view filename, FILE* file, bool halfLoad, bool mipmap);
 #endif
 
 	std::shared_ptr<Texture> texture;
@@ -364,22 +365,22 @@ private:
 	float height = 0;
 };
 
-void draw(const std::string& filename, double x, double y);
+void draw(std::string_view filename, double x, double y);
 
-template <class Vect> void draw(const std::string& filename, Vect pos) {
+template <class Vect> void draw(std::string_view filename, Vect pos) {
 	draw(filename, pos.x, pos.y);
 }
 
 /// Starts a thread to load \a filename and returns a Finally which will join it
 ///
 /// \param filename Name of an image file (extension is optional) or a .ogg/.mp3 sound file.
-Finally load(const std::string& filename);
+Finally load(std::string_view filename);
 
-void unload(const std::string& filename);
+void unload(std::string_view filename);
 
 void unloadAll();
 
-void drawClipped(const std::string& filename, double xposition, double yposition, float xstart,
+void drawClipped(std::string_view filename, double xposition, double yposition, float xstart,
                  float xend, float ystart, float yend);
 
 void setSpriteColor(unsigned char red, unsigned char green, unsigned char blue,
@@ -399,9 +400,9 @@ void pushSpriteAlpha(unsigned char alpha = 255);
 
 void popSpriteAlpha();
 
-int getWidth(const std::string& filename);
+int getWidth(std::string_view filename);
 
-int getHeight(const std::string& filename);
+int getHeight(std::string_view filename);
 
 #if __cplusplus >= 201703L
 [[nodiscard]]

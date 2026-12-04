@@ -19,7 +19,7 @@ public:
 	void insert(std::string_view filename, std::shared_ptr<Texture>);
 	void remove(std::string_view filename);
 
-	std::unordered_map<std::string, std::shared_ptr<Sprite>> sprites;
+	std::unordered_map<std::string, std::shared_ptr<Sprite>, string_hash, std::equal_to<>> sprites;
 
 private:
 	std::unordered_map<std::string, std::shared_ptr<Texture>, string_hash, std::equal_to<>>

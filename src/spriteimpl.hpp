@@ -9,8 +9,8 @@
 
 namespace jngl {
 
-Finally loadSprite(const std::string&);
-Sprite& GetSprite(const std::string& filename, Sprite::LoadType loadType = Sprite::LoadType::NORMAL);
+Finally loadSprite(std::string_view);
+Sprite& GetSprite(std::string_view filename, Sprite::LoadType loadType = Sprite::LoadType::NORMAL);
 
 extern Rgba gSpriteColor;
 extern Rgba gShapeColor;
