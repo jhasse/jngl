@@ -8,6 +8,7 @@
 #endif
 #include "sdl.hpp"
 
+#include <map>
 #include <memory>
 
 #if defined(__has_include) && __has_include(<optional>)
@@ -40,7 +41,10 @@ public:
 
 	SDL_Window* sdlWindow = nullptr;
 	SDL_GLContext context = nullptr;
-	optional<SDL_FingerID> currentFingerId;
+	/// All fingers touching the screen, in window coordinates like Window::mousex_
+	std::map<SDL_FingerID, std::pair<float, float>> touches;
+	/// The finger the mouse position follows: the first one touching the screen
+	optional<SDL_FingerID> primaryFingerId;
 
 	SDL_SystemCursor cursor = SDL_SYSTEM_CURSOR_DEFAULT;
 	SDL_SystemCursor currentCursor = cursor;

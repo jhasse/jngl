@@ -348,31 +348,57 @@ void Window::UpdateInput() {
 			break;
 #ifndef __APPLE__ // Somehow the trackpad on a Macbook is handled as a touch screen?
 		case SDL_EVENT_FINGER_UP:
-			mouseDown_.at(0) = false;
-			mouseDown_.at(0) = false;
-			impl->currentFingerId = nullopt;
-			multitouch = false;
+		case SDL_EVENT_FINGER_CANCELED:
+			impl->touches.erase(event.tfinger.fingerID);
+			multitouch = impl->touches.size() > 1;
+			if (impl->touches.empty()) {
+				mouseDown_.at(0) = false;
+				impl->primaryFingerId = nullopt;
+			} else if (impl->primaryFingerId == event.tfinger.fingerID) {
+				// Let the mouse position follow a finger that's still down. Important when going
+				// from 2 fingers to 1, as getTouchPositions() switches to getMousePos() then.
+				const auto& [id, pos] = *impl->touches.begin();
+				impl->primaryFingerId = id;
+				if (!relativeMouseMode) {
+					mousex_ = jngl::round(pos.first);
+					mousey_ = jngl::round(pos.second);
+				}
+			}
 			break;
 		case SDL_EVENT_FINGER_DOWN:
-			if (impl->currentFingerId && *impl->currentFingerId != event.tfinger.fingerID) {
-				multitouch = true;
-			}
-			impl->currentFingerId = event.tfinger.fingerID;
-			mouseDown_.at(0) = true;
-			mousePressed_.at(0) = true;
-			needToBeSetFalse_.push(mousePressed_.data());
-			[[fallthrough]];
 		case SDL_EVENT_FINGER_MOTION: {
 			// tfinger is normalized to the window, mousex_ and mousey_ are in window coordinates
 			// like event.motion (i.e. not multiplied by hidpiScaleFactor yet)
 			const float windowWidth = static_cast<float>(actualWidth) / impl->hidpiScaleFactor;
 			const float windowHeight = static_cast<float>(actualHeight) / impl->hidpiScaleFactor;
+			const std::pair position{ event.tfinger.x * windowWidth,
+				                      event.tfinger.y * windowHeight };
+			if (event.type == SDL_EVENT_FINGER_DOWN) {
+				if (impl->touches.empty()) {
+					// Only the first finger presses the (emulated) left mouse button
+					impl->primaryFingerId = event.tfinger.fingerID;
+					mouseDown_.at(0) = true;
+					mousePressed_.at(0) = true;
+					needToBeSetFalse_.push(mousePressed_.data());
+				}
+				impl->touches[event.tfinger.fingerID] = position;
+				multitouch = impl->touches.size() > 1;
+			} else {
+				const auto it = impl->touches.find(event.tfinger.fingerID);
+				if (it == impl->touches.end()) {
+					break; // e.g. went down before the window was created
+				}
+				it->second = position;
+			}
+			if (impl->primaryFingerId != event.tfinger.fingerID) {
+				break;
+			}
 			if (relativeMouseMode) {
 				mousex_ = jngl::round(event.tfinger.dx * windowWidth);
 				mousey_ = jngl::round(event.tfinger.dy * windowHeight);
 			} else {
-				mousex_ = jngl::round(event.tfinger.x * windowWidth);
-				mousey_ = jngl::round(event.tfinger.y * windowHeight);
+				mousex_ = jngl::round(position.first);
+				mousey_ = jngl::round(position.second);
 			}
 		} break;
 #endif
@@ -676,6 +702,23 @@ void Window::setTextInputArea(const Rect area, const double cursor) {
 		.h = jngl::round(toWindowY(area.size.y)),
 	};
 	SDL_SetTextInputArea(impl->sdlWindow, &rect, jngl::round(toWindowX(cursor)));
+}
+
+std::vector<Vec2> Window::getTouchPositions() const {
+	std::vector<Vec2> positions;
+	positions.reserve(impl->touches.size());
+	for (const auto& [id, pos] : impl->touches) {
+		// Like getMouseX(), getMouseY() and jngl::getMousePos()
+		const float x = (pos.first * impl->hidpiScaleFactor -
+		                 static_cast<float>(actualWidth - actualCanvasWidth) / 2) *
+		                (static_cast<float>(canvasWidth) / static_cast<float>(actualCanvasWidth));
+		const float y = (pos.second * impl->hidpiScaleFactor -
+		                 static_cast<float>(actualHeight - actualCanvasHeight) / 2) *
+		                (static_cast<float>(canvasHeight) / static_cast<float>(actualCanvasHeight));
+		positions.emplace_back(x / getScaleFactor() - getScreenWidth() / 2,
+		                       y / getScaleFactor() - getScreenHeight() / 2);
+	}
+	return positions;
 }
 
 int Window::getMouseX() const {
