@@ -6,14 +6,17 @@
 #include "GpuBackend.hpp"
 
 #include <cassert>
-#include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace jngl {
 
 namespace {
-/// There's one while a Window exists, see createGpuRenderer()
-std::unique_ptr<GpuRenderer> renderer;
+/// There's one while a Window exists, see createGpuRenderer(). Not a std::unique_ptr, so that it's
+/// leaked like its Window (see WindowPointer) when std::exit() is called while that's open: by then
+/// the globals of what has been loaded since the program started are destroyed already, e.g. those
+/// of Vulkan's validation layer, which crashed when ~VulkanRenderer() still called into it.
+GpuRenderer* renderer = nullptr;
 } // namespace
 
 #ifdef __ANDROID__
@@ -24,11 +27,12 @@ void createGpuRenderer(void* const window) {
 void createGpuRenderer(SDL_Window* const window) {
 #endif
 	assert(!renderer);
-	renderer = std::make_unique<GpuRenderer>(window);
+	renderer = new GpuRenderer(window);
 }
 
 void destroyGpuRenderer() {
-	renderer.reset();
+	// Like std::unique_ptr::reset(), there's none anymore while it's being destroyed
+	delete std::exchange(renderer, nullptr);
 }
 
 GpuRenderer& gpuRenderer() {
@@ -39,7 +43,7 @@ GpuRenderer& gpuRenderer() {
 }
 
 GpuRenderer* gpuRendererIfExists() {
-	return renderer.get();
+	return renderer;
 }
 
 } // namespace jngl
