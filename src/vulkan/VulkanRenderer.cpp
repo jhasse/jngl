@@ -4,8 +4,14 @@
 #include "VulkanRenderer.hpp"
 
 #include "../App.hpp"
+#ifndef __ANDROID__
+#include "../GpuBackend.hpp"
+#endif
 #include "../jngl/Alpha.hpp"
 #include "../jngl/Mat3.hpp"
+#ifndef __ANDROID__
+#include "../jngl/Singleton.hpp"
+#endif
 #include "../log.hpp"
 #include "vulkan_helper.hpp"
 
@@ -145,6 +151,32 @@ debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
 	return VK_FALSE;
 }
 
+#ifndef __ANDROID__
+/// Has the renderer release its window when the Singletons are destroyed, see hideWindow(), which
+/// is before the Window and with it the renderer is destroyed. As the renderer creates it, it's
+/// younger than the SDL Singleton and so destroyed before that calls SDL_Quit(), which destroys
+/// the window and closes its display. The swapchain and the surface still need those when they're
+/// destroyed: Mesa crashed in wsi_wl_swapchain_destroy() on Wayland otherwise. The renderer itself
+/// is needed until the Window is destroyed, e.g. for unloadAll() to free its textures.
+class WindowRelease : public Singleton<WindowRelease> {
+	friend class Singleton<WindowRelease>;
+
+public:
+	WindowRelease(const WindowRelease&) = delete;
+	WindowRelease& operator=(const WindowRelease&) = delete;
+	WindowRelease(WindowRelease&&) = delete;
+	WindowRelease& operator=(WindowRelease&&) = delete;
+
+private:
+	WindowRelease() = default;
+	~WindowRelease() {
+		if (auto* const renderer = gpuRendererIfExists()) {
+			renderer->releaseWindow();
+		}
+	}
+};
+#endif
+
 } // namespace
 
 #ifdef __ANDROID__
@@ -183,6 +215,9 @@ VulkanRenderer::VulkanRenderer(SDL_Window* const window) : window(window) {
 	}
 	createVertexBuffers();
 	createUniformBuffers();
+#ifndef __ANDROID__
+	WindowRelease::handle();
+#endif
 	internal::debug("Vulkan renderer initialized ({}x{}).", swapchainExtent.width,
 	                swapchainExtent.height);
 }
@@ -1085,11 +1120,10 @@ void VulkanRenderer::rebuildSwapchainRendering() {
 }
 
 void VulkanRenderer::recreateSwapchain() {
-#ifdef __ANDROID__
 	if (!surface) {
-		return; // see releaseWindow(), setWindow() creates it
+		return; // see releaseWindow(), on Android setWindow() creates it
 	}
-#else
+#ifndef __ANDROID__
 	int w = 0;
 	int h = 0;
 	SDL_GetWindowSizeInPixels(window, &w, &h);
@@ -1119,11 +1153,9 @@ void VulkanRenderer::beginFrame(const Rgb clearColor) {
 		}
 		return;
 	}
-#ifdef __ANDROID__
 	if (!surface) {
-		return; // in the background, see releaseWindow()
+		return; // in the background on Android or about to quit, see releaseWindow()
 	}
-#endif
 	vkWaitForFences(device, 1, &inFlightFences[currentFrame], VK_TRUE,
 	                std::numeric_limits<uint64_t>::max());
 	// The GPU is done with this frame's previous command buffer, and so with the buffers it read
@@ -1512,7 +1544,6 @@ std::pair<int, int> VulkanRenderer::getSwapchainSize() const {
 	return { static_cast<int>(swapchainExtent.width), static_cast<int>(swapchainExtent.height) };
 }
 
-#ifdef __ANDROID__
 void VulkanRenderer::releaseWindow() {
 	if (!surface) {
 		return;
@@ -1523,7 +1554,9 @@ void VulkanRenderer::releaseWindow() {
 		endCurrentRenderPass();
 		submitWithoutPresenting(inFlightFences[currentFrame]);
 		frameActive = false;
+#ifdef __ANDROID__
 		frameDiscarded = true;
+#endif
 	}
 	vkDeviceWaitIdle(device);
 	cleanupSwapchain();
@@ -1532,6 +1565,7 @@ void VulkanRenderer::releaseWindow() {
 	window = nullptr;
 }
 
+#ifdef __ANDROID__
 void VulkanRenderer::setWindow(ANativeWindow* const window) {
 	assert(!surface);
 	this->window = window;

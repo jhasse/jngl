@@ -194,11 +194,13 @@ public:
 	/// The size of the swapchain's images in pixels. On Android it's recreated by endFrame() when
 	/// the window's size changes.
 	[[nodiscard]] std::pair<int, int> getSwapchainSize() const;
-#ifdef __ANDROID__
-	/// Destroys the surface and its swapchain, as Android destroys the window when the app goes
-	/// into the background. Nothing's drawn until setWindow() has been called. If a frame has
-	/// begun, it's discarded and begun again by setWindow().
+	/// Destroys the surface and its swapchain, which need their window and its display: Android
+	/// destroys the window when the app goes into the background, and SDL_Quit() closes the
+	/// display before the Window and with it the renderer is destroyed, see WindowRelease in
+	/// VulkanRenderer.cpp. Nothing's drawn from then on, on Android until setWindow() has been
+	/// called. If a frame has begun, it's discarded, and on Android begun again by setWindow().
 	void releaseWindow();
+#ifdef __ANDROID__
 	/// Presents to \a window from now on, after releaseWindow()
 	void setWindow(ANativeWindow* window);
 	/// Whether there's a window to present to, see releaseWindow()
@@ -466,7 +468,7 @@ private:
 	/// Whether releaseWindow() has discarded a frame that setWindow() has to begin again
 	bool frameDiscarded = false;
 #else
-	SDL_Window* window;
+	SDL_Window* window; ///< nullptr after releaseWindow()
 #endif
 
 	VkInstance instance = VK_NULL_HANDLE;
