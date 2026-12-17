@@ -74,6 +74,8 @@ Window::Window(const std::string& title, int width, int height, const bool fulls
                const std::pair<int, int> minAspectRatio, const std::pair<int, int> maxAspectRatio)
 : fullscreen_(fullscreen), width_(width), height_(height), fontName_(GetFontFileByName("Arial")),
   impl(std::make_unique<WindowImpl>()) {
+	const double requestedWidth = width;
+	const double requestedHeight = height;
 	SDL::handle();
 
 #ifdef JNGL_VULKAN
@@ -199,8 +201,12 @@ Window::Window(const std::string& title, int width, int height, const bool fulls
 		if (width_ != width || height_ != height) {
 			internal::debug("Wanted window dimensions {}x{}, but got {}x{} instead.", width_,
 			                height_, width, height);
-			setScaleFactor(getScaleFactor() * std::min(static_cast<double>(width) / width_,
-			                                           static_cast<double>(height) / height_));
+			// In fullscreen width_ and height_ are the desktop's, which can have a different aspect
+			// ratio than what has been requested. If e.g. only the height is smaller than expected
+			// (notch on macOS), the width might still be what limits the scale factor.
+			const double oldScale = std::min(width_ / requestedWidth, height_ / requestedHeight);
+			const double newScale = std::min(width / requestedWidth, height / requestedHeight);
+			setScaleFactor(getScaleFactor() * newScale / oldScale);
 			width_ = width;
 			height_ = height;
 		}
