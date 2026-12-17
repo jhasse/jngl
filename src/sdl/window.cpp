@@ -780,6 +780,10 @@ void setCursor(Cursor type) {
 }
 
 void errorMessage(const std::string& text) {
+	// Log it as well, so that it can be found in the terminal's output or a log file after the
+	// message box has been closed, or if it couldn't be shown at all.
+	internal::error(text);
+
 	SDL_Window* sdlWindow = nullptr;
 	bool old;
 	Window* window = pWindow.get();

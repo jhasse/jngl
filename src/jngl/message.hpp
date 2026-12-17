@@ -7,7 +7,7 @@
 
 namespace jngl {
 
-/// Shows a message box with an error \a text
+/// Shows a message box with an error \a text and logs it
 void errorMessage(const std::string& text);
 
 /// Prints \a text on stdout
