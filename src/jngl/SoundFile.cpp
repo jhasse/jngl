@@ -99,6 +99,12 @@ void loadOgg(FILE* const f, const std::string& filename, std::vector<float>& out
 
 	const vorbis_info* const pInfo = ov_info(&oggFile, -1);
 
+	// So that the vector neither has to grow (and copy what's been decoded so far) nor ends up with
+	// spare capacity. If the length isn't known (e.g. the file isn't seekable), it just grows.
+	if (const auto total = ov_pcm_total(&oggFile, -1); total > 0) {
+		out.reserve(static_cast<size_t>(total) * 2 /* stereo */);
+	}
+
 	int bitStream;
 	while (true) {
 		float** buffer = nullptr;
